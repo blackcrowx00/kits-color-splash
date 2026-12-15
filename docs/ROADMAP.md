@@ -10,7 +10,8 @@
 - [x] Saving, resume, backup code and restore
 - [x] Offline (service worker), Home Screen icon, auto-update prompt
 - [x] Tests: 83 unit tests (every rule in docs/RULES.md), 21 browser tests on iPhone-sized screens, simulator (0 stuck games)
-- [ ] Turn on GitHub Pages (repository owner, see README) and play-test on both iPhones
+- [x] GitHub Pages switched on; live at https://blackcrowx00.github.io/kits-color-splash/ (checked online and offline 2026-12-15)
+- [ ] Play-test on both iPhones
 
 ## Next: play-test feedback (do this before adding anything)
 
