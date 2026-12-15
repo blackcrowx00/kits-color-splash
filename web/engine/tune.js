@@ -61,9 +61,17 @@ export const TWEAKS = [
   (p) => ({ ...p, colors: Math.max(LEVEL_CURVE.minColors, p.colors - 1) }),
   (p) => ({ ...p, maxSeg: Math.min(3, p.maxSeg + 1) }),
   (p) => ({ ...p, maxSeg: Math.max(LEVEL_CURVE.minBands, p.maxSeg - 1) }),
+  // Obstacles can be softened or added to, but a level that has them keeps at least one.
+  (p) => (p.frozen ? { ...p, frozen: Math.max(1, p.frozen - 1) } : p),
+  (p) => (p.frozen ? { ...p, iceMax: Math.max(1, p.iceMax - 1) } : p),
+  (p) => (p.frozen ? { ...p, frozen: p.frozen + 1 } : p),
+  (p) => (p.lockCount ? { ...p, lockCount: Math.max(1, p.lockCount - 1) } : p),
+  (p) => (p.lockCount ? { ...p, lockCount: Math.min(LEVEL_CURVE.lockShares.length, p.lockCount + 1) } : p),
 ];
 
-const REFINE_ROUNDS = 2;
+const REFINE_ROUNDS = 4;
+/** How many of the closest settings each tweak round starts from. */
+const REFINE_BEAM = 3;
 /** The best few settings are re-checked on this many more, unseen deals before one is chosen. */
 const VALIDATE_TOP = 4;
 
@@ -80,14 +88,14 @@ export function tuneLevel(n, attemptCount = TUNE_ATTEMPTS) {
 
   const evaluate = (params, k) => {
     const p = withGoal(params); // a tweak may have changed the board, and so the goal
-    const id = JSON.stringify([p.shapeIndex, p.colors, p.minH, p.maxH, p.maxSeg, p.soloPct, p.helpPct, p.startStacks]);
+    const id = JSON.stringify([p.shapeIndex, p.colors, p.minH, p.maxH, p.maxSeg, p.soloPct, p.helpPct, p.startStacks, p.frozen, p.iceMax, p.lockCount]);
     if (tried.has(id)) return tried.get(id);
     if (target >= 1) {
       // Tutorials keep their goal; "won" means clearing goal x tutorialMargin,
       // so even an unlucky deal leaves room to spare.
       const safeGoal = Math.ceil(p.goal * LEVEL_CURVE.tutorialMargin);
       const rate = winRate(botReach(toLevel(p), attempts, safeGoal), safeGoal);
-      const r = { k, p, goal: p.goal, rate, err: Math.abs(rate - target) };
+      const r = { id, k, p, goal: p.goal, rate, err: Math.abs(rate - target) };
       tried.set(id, r);
       return r;
     }
@@ -95,7 +103,7 @@ export function tuneLevel(n, attemptCount = TUNE_ATTEMPTS) {
     const reach = botReach(toLevel(p), attempts, cap);
     const goal = bestGoal(reach, p.goal, target);
     const rate = winRate(reach, goal);
-    const r = { k, p, goal, rate, err: Math.abs(rate - target), reach, cap };
+    const r = { id, k, p, goal, rate, err: Math.abs(rate - target), reach, cap };
     tried.set(id, r);
     return r;
   };
@@ -110,12 +118,19 @@ export function tuneLevel(n, attemptCount = TUNE_ATTEMPTS) {
       if (next.err < cur.err) cur = next;
       if ((dir > 0 && next.rate < target) || (dir < 0 && next.rate > target)) break;
     }
-    // Still off? Try small tweaks around the best so far.
+    // Still off? Try small tweaks around the best few so far. Following only
+    // the single best gets stuck when one step overshoots (one color fewer can
+    // jump from too hard to too easy) but two steps would land on target.
+    const expanded = new Set();
     for (let round = 0; round < REFINE_ROUNDS && cur.err > tol; round++) {
+      const frontier = [...tried.values()].filter((r) => !expanded.has(r.id)).sort((a, b) => a.err - b.err).slice(0, REFINE_BEAM);
       let best = cur;
-      for (const tweak of TWEAKS) {
-        const r = evaluate(tweak(cur.p), cur.k);
-        if (r.err < best.err) best = r;
+      for (const f of frontier) {
+        expanded.add(f.id);
+        for (const tweak of TWEAKS) {
+          const r = evaluate(tweak(f.p), f.k);
+          if (r.err < best.err) best = r;
+        }
       }
       if (best === cur) break;
       cur = best;

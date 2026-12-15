@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, openPage, setSave, botMove, waitIdle } from './harness.js';
+import { setup, openPage, setSave, botMove, waitIdle, SEEN_TIPS } from './harness.js';
 
 let env;
 before(async () => {
@@ -31,7 +31,7 @@ const SHARE_STUB = () => {
 
 test('R17 R18 daily: play it, see the result, share it to the family (share sheet)', async () => {
   const { page, problems, context } = await openPage(env, { init: SHARE_STUB });
-  await setSave(page, { seenTutorial: true });
+  await setSave(page, { seenTutorial: true, seenTips: SEEN_TIPS });
   await page.click('#daily-btn');
   assert.match(await page.textContent('#level-title'), /^Daily Splash #\d+$/);
   await finishDaily(page);
@@ -80,7 +80,7 @@ test('R18 without a share sheet the result is copied to the clipboard', async ()
       delete navigator.share;
     },
   });
-  await setSave(page, { seenTutorial: true });
+  await setSave(page, { seenTutorial: true, seenTips: SEEN_TIPS });
   await page.click('#daily-btn');
   await finishDaily(page);
   await page.waitForSelector('#share-btn');
@@ -95,7 +95,7 @@ test('R18 without a share sheet the result is copied to the clipboard', async ()
 
 test('R17 the daily resumes after closing the app, and does not disturb the level in progress', async () => {
   const { page, context } = await openPage(env);
-  await setSave(page, { seenTutorial: true });
+  await setSave(page, { seenTutorial: true, seenTips: SEEN_TIPS });
   await page.click('#play-btn');
   const m = await botMove(page);
   await page.evaluate((mv) => window.__kcs.place(mv.tray, mv.cell), m);

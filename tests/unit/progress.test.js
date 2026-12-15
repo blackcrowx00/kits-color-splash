@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSave, normalizeSave } from '../../web/engine/save.js';
-import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame } from '../../web/engine/progress.js';
+import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame, startOver } from '../../web/engine/progress.js';
 import { levelFor } from '../../web/engine/catalog.js';
 import { dailyLevel } from '../../web/engine/daily.js';
-import { applyAction } from '../../web/engine/engine.js';
+import { applyAction, emptyCells } from '../../web/engine/engine.js';
 import { chooseMove } from '../../web/engine/bot.js';
 
 function playOut(state, onEach) {
@@ -59,9 +59,9 @@ test('R19 losing keeps the lost board saved so undo is still offered', () => {
   save.level = 30;
   let { save: s, state } = beginLevel(save, levelFor);
   save = s;
-  // Play randomly-but-legally into the ground: always the first slot, first empty cell.
+  // Play legally into the ground: always the first slot, first open (empty, unlocked) cell.
   while (state.status === 'playing') {
-    const action = { type: 'place', tray: state.tray.findIndex(Boolean), cell: state.board.findIndex((x) => !x.length) };
+    const action = { type: 'place', tray: state.tray.findIndex(Boolean), cell: emptyCells(state)[0] };
     const next = applyAction(state, action).state;
     save = updateLevelGame(save, state, next, action);
     state = next;
@@ -102,4 +102,30 @@ test('R19 a daily from yesterday is replaced when today\'s daily starts; the lev
   assert.equal(today.resumed, false);
   assert.equal(today.save.dailyGame.key, '2026-12-16');
   assert.deepEqual(today.save.levelGame, lv.state);
+});
+
+test('R19 start over: back to level 1 with fresh stats and intros, keeping settings, dailies and family', () => {
+  const s = normalizeSave({
+    level: 49,
+    attempt: 3,
+    stats: { levelsWon: 48, games: 70, tilesCleared: 5000, bestCombo: 4 },
+    settings: { sound: false, symbols: true },
+    daily: { '2026-12-15': { tries: 1, won: true, last: { won: true, moves: 20, cleared: 90, goal: 90, try: 1 } } },
+    seenTutorial: true,
+    seenTips: { frozen: true, locks: true },
+  });
+  s.family = { name: 'Kit', code: 'ABCD' };
+  const r = beginLevel(s, levelFor).save;
+  assert.ok(r.levelGame);
+  const o = startOver(r);
+  assert.equal(o.level, 1);
+  assert.equal(o.attempt, 0);
+  assert.equal(o.levelGame, null);
+  assert.deepEqual(o.stats, defaultSave().stats);
+  assert.equal(o.seenTutorial, false);
+  assert.deepEqual(o.seenTips, defaultSave().seenTips);
+  assert.deepEqual(o.settings, { sound: false, symbols: true });
+  assert.deepEqual(o.daily, s.daily);
+  assert.deepEqual(o.family, { name: 'Kit', code: 'ABCD' });
+  assert.equal(r.level, 49, 'the input save is not changed');
 });

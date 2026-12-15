@@ -47,9 +47,21 @@ https://blackcrowx00.github.io/kits-color-splash/
 3. If no share menu appears, the result is copied instead: open Messages,
    press and hold in the text box, and tap **Paste**.
 
-## 5. Back up your progress (worth doing every so often)
+## 5. Join the family leaderboard (once it's set up)
 
-Progress is saved on the phone. If the icon is deleted, the progress goes with it.
+1. On the home screen, tap **Family leaderboard**.
+2. Type your name (for example **Mom**) and the family code, then tap **Join**.
+   - Check: the list shows everyone in the family and their level.
+3. From then on your progress is backed up by itself whenever you have internet.
+   On a new phone, join with the **same name** and tap **Use Level … from the family**.
+
+If it says the family isn't switched on yet, the one-time setup
+(`docs/FAMILY-SETUP.md`) hasn't been done.
+
+## 6. Back up your progress (if you're not in the family)
+
+Progress is saved on the phone. If the icon is deleted, the progress goes with
+it, unless you've joined the family (step 5).
 
 1. Tap **Settings**, then **Back up my progress**, then **Copy code**.
 2. Paste the code somewhere safe: a note in the Notes app, or a text to yourself.
@@ -57,7 +69,7 @@ Progress is saved on the phone. If the icon is deleted, the progress goes with i
    paste the code, tap **Restore**, then tap it again to confirm.
    - Check: the big button shows the level you were on.
 
-## 6. Getting updates
+## 7. Getting updates
 
 New versions download by themselves when the game is opened with internet.
 If you see **"A new version is ready"** at the bottom, tap **Update**.
@@ -70,3 +82,6 @@ Your progress is kept.
   to tell similar colors apart.
 - **Undo**: the curved arrow at the top right. Three per try, and it works
   even right after the board fills up.
+- **Start over from Level 1**: in Settings, tap it twice. Settings, daily
+  results and the family stay.
+- **Frozen stacks and locked spaces**: tap one for a reminder of how it works.

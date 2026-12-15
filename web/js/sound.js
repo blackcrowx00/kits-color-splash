@@ -60,6 +60,12 @@ export class Sound {
       case 'tap':
         this.tone(880, 0, 0.04, { type: 'sine', vol: 0.06 });
         break;
+      case 'thaw': // a crisp crack
+        [1568, 1175].forEach((f, i) => this.tone(f, i * 0.05, 0.08, { type: 'square', vol: 0.05 }));
+        break;
+      case 'unlock':
+        [659, 988].forEach((f, i) => this.tone(f, i * 0.09, 0.18, { type: 'triangle', vol: 0.13 }));
+        break;
       default:
         break;
     }

@@ -113,6 +113,32 @@ export function newGame(level, options = {}) {
     placed++;
   }
 
+  // Frozen stacks (R20): starting stacks under ice, on cells with at least 3
+  // neighbors (so clears can reach them), never touching another frozen stack.
+  const ice = cells.map(() => 0);
+  let frozen = 0;
+  for (let tries = 0; frozen < (level.frozen || 0) && tries < 400; tries++) {
+    const cell = setup.int(cells.length);
+    if (board[cell].length || nbrs[cell].length < 3) continue;
+    if (nbrs[cell].some((n) => ice[n] > 0)) continue;
+    const stack = makeStack(setup, startGen, null);
+    if (topRun(stack) >= rules.clearThreshold) continue;
+    board[cell] = stack;
+    ice[cell] = setup.range(1, Math.max(1, level.iceMax || 1));
+    frozen++;
+  }
+
+  // Locked spaces (R21): empty cells that open when enough tiles are cleared.
+  const locks = cells.map(() => 0);
+  for (const need of level.locks || []) {
+    for (let tries = 0; tries < 400; tries++) {
+      const cell = setup.int(cells.length);
+      if (board[cell].length || locks[cell]) continue;
+      locks[cell] = need;
+      break;
+    }
+  }
+
   // dealSalt (endless and daily levels) gives a fresh run of stacks while the
   // board layout stays that of the tuned level it borrows.
   const dealKey = level.dealSalt ? `deal:${level.seed}:${level.dealSalt}:${attempt}` : `deal:${level.seed}:${attempt}`;
@@ -131,6 +157,8 @@ export function newGame(level, options = {}) {
     nbrs,
     gen,
     board,
+    ice,
+    locks,
     tray,
     rng: rng.state,
     goal: level.goal,
@@ -180,7 +208,8 @@ function moveRun(board, from, to, events) {
  * nothing changes. Changes `board` in place. See docs/RULES.md (R5-R9).
  * Returns { cleared, waves, byColor }.
  */
-export function resolveBoard(board, nbrs, startCells, threshold, maxSteps, events) {
+export function resolveBoard(board, nbrs, startCells, threshold, maxSteps, events, ice = null) {
+  const frozen = (i) => ice !== null && ice[i] > 0;
   let queue = startCells.slice();
   let steps = 0;
   let cleared = 0;
@@ -192,10 +221,10 @@ export function resolveBoard(board, nbrs, startCells, threshold, maxSteps, event
       if (++steps > maxSteps) throw new Error('resolveBoard: too many steps');
       const x = queue[qi];
       const sx = board[x];
-      if (!sx.length) continue;
+      if (!sx.length || frozen(x)) continue;
       const color = top(sx);
       const matches = [];
-      for (const n of nbrs[x]) if (board[n].length && top(board[n]) === color) matches.push(n);
+      for (const n of nbrs[x]) if (board[n].length && !frozen(n) && top(board[n]) === color) matches.push(n);
       if (!matches.length) continue;
       const dest = pickDestination(board, [x, ...matches]);
       if (dest === x) {
@@ -212,7 +241,7 @@ export function resolveBoard(board, nbrs, startCells, threshold, maxSteps, event
     const clearedCells = [];
     for (let i = 0; i < board.length; i++) {
       const run = topRun(board[i]);
-      if (run >= threshold) {
+      if (run >= threshold && !frozen(i)) {
         const color = top(board[i]);
         board[i].length -= run;
         cleared += run;
@@ -223,7 +252,21 @@ export function resolveBoard(board, nbrs, startCells, threshold, maxSteps, event
     }
     if (!clearedCells.length) break;
     waves++;
-    queue = clearedCells;
+    // Each clear melts one layer of ice on each frozen neighbor (R20). A stack
+    // whose ice is gone joins the next round of sliding.
+    const thawed = [];
+    if (ice !== null) {
+      for (const c of clearedCells) {
+        for (const n of nbrs[c]) {
+          if (ice[n] > 0) {
+            ice[n]--;
+            if (events) events.push({ type: 'thaw', cell: n, left: ice[n] });
+            if (ice[n] === 0) thawed.push(n);
+          }
+        }
+      }
+    }
+    queue = clearedCells.concat(thawed);
   }
   return { cleared, waves, byColor };
 }
@@ -233,6 +276,8 @@ export function resolveBoard(board, nbrs, startCells, threshold, maxSteps, event
 function snapshot(s) {
   return {
     board: s.board.map((x) => x.slice()),
+    ice: iceOf(s).slice(),
+    locks: locksOf(s).slice(),
     tray: s.tray.map((x) => (x ? x.slice() : null)),
     rng: s.rng,
     cleared: s.cleared,
@@ -253,6 +298,8 @@ function cloneState(s) {
     cells: s.cells,
     nbrs: s.nbrs,
     board: s.board.map((x) => x.slice()),
+    ice: iceOf(s).slice(),
+    locks: locksOf(s).slice(),
     tray: s.tray.map((x) => (x ? x.slice() : null)),
     clearedByColor: s.clearedByColor.slice(),
     clearLog: s.clearLog.slice(),
@@ -260,9 +307,21 @@ function cloneState(s) {
   };
 }
 
+/** Ice per cell (0 = not frozen). Games saved before 1.2 have none. */
+export function iceOf(state) {
+  return state.ice || state.board.map(() => 0);
+}
+
+/** Tiles needed to open each cell (0 = not locked). Games saved before 1.2 have none. */
+export function locksOf(state) {
+  return state.locks || state.board.map(() => 0);
+}
+
+/** Cells you can place on: empty and not locked. */
 export function emptyCells(state) {
+  const locks = locksOf(state);
   const out = [];
-  for (let i = 0; i < state.board.length; i++) if (!state.board[i].length) out.push(i);
+  for (let i = 0; i < state.board.length; i++) if (!state.board[i].length && !locks[i]) out.push(i);
   return out;
 }
 
@@ -294,6 +353,7 @@ export function applyAction(state, action, rulesIn) {
   if (!state.tray[slot]) return { error: 'tray-slot-empty' };
   if (!Number.isInteger(cell) || cell < 0 || cell >= state.board.length) return { error: 'bad-cell' };
   if (state.board[cell].length) return { error: 'cell-taken' };
+  if (locksOf(state)[cell]) return { error: 'cell-locked' };
 
   const s = cloneState(state);
   s.history.push(snapshot(state));
@@ -305,7 +365,7 @@ export function applyAction(state, action, rulesIn) {
   s.board[cell] = stack.slice();
   events.push({ type: 'place', tray: slot, cell, stack: stack.slice() });
 
-  const res = resolveBoard(s.board, s.nbrs, [cell], rules.clearThreshold, rules.maxResolveSteps, events);
+  const res = resolveBoard(s.board, s.nbrs, [cell], rules.clearThreshold, rules.maxResolveSteps, events, s.ice);
   s.moves += 1;
   s.cleared += res.cleared;
   res.byColor.forEach((n, c) => {
@@ -314,6 +374,14 @@ export function applyAction(state, action, rulesIn) {
   for (const e of events) if (e.type === 'clear') s.clearLog.push(e.color);
   if (res.waves > s.bestCombo) s.bestCombo = res.waves;
   if (res.waves) events.push({ type: 'combo', waves: res.waves, cleared: res.cleared });
+
+  // Locked spaces open once enough tiles are cleared (R21), before win and lose.
+  for (let i = 0; i < s.locks.length; i++) {
+    if (s.locks[i] && s.cleared >= s.locks[i]) {
+      s.locks[i] = 0;
+      events.push({ type: 'unlock', cell: i });
+    }
+  }
 
   if (s.cleared >= s.goal) {
     s.status = 'won';
@@ -329,7 +397,7 @@ export function applyAction(state, action, rulesIn) {
     events.push({ type: 'refill', tray: s.tray.map((t) => t.slice()) });
   }
 
-  if (!s.board.some((x) => !x.length)) {
+  if (!emptyCells(s).length) {
     s.status = 'lost';
     events.push({ type: 'lost' });
   }
@@ -348,9 +416,18 @@ export function checkInvariants(s) {
   if (onBoard + inTray + s.cleared !== s.dealt) {
     problems.push(`tiles: board ${onBoard} + tray ${inTray} + cleared ${s.cleared} != dealt ${s.dealt}`);
   }
+  const ice = iceOf(s);
+  const locks = locksOf(s);
+  if (ice.length !== s.board.length || locks.length !== s.board.length) problems.push('ice or locks has the wrong length');
   s.board.forEach((st, i) => {
+    if (!(Number.isInteger(ice[i]) && ice[i] >= 0)) problems.push(`cell ${i} has bad ice ${ice[i]}`);
+    if (!(Number.isInteger(locks[i]) && locks[i] >= 0)) problems.push(`cell ${i} has bad lock ${locks[i]}`);
+    if (ice[i] > 0 && !st.length) problems.push(`cell ${i} is frozen but empty`);
+    if (locks[i] > 0 && st.length) problems.push(`cell ${i} is locked but holds a stack`);
+    if (locks[i] > 0 && s.cleared >= locks[i]) problems.push(`cell ${i} should have opened at ${locks[i]}`);
     if (topRun(st) >= t) problems.push(`cell ${i} has ${topRun(st)} on top but should have cleared`);
     for (const n of s.nbrs[i]) {
+      if (ice[i] > 0 || ice[n] > 0) continue;
       if (n > i && st.length && s.board[n].length && top(st) === top(s.board[n])) {
         problems.push(`cells ${i} and ${n} share top color ${top(st)} but did not slide`);
       }
@@ -359,7 +436,7 @@ export function checkInvariants(s) {
   });
   if (s.status === 'playing') {
     if (!s.tray.some(Boolean)) problems.push('tray is empty while playing');
-    if (!s.board.some((x) => !x.length)) problems.push('board is full while playing');
+    if (!emptyCells(s).length) problems.push('no open cell while playing');
     if (s.cleared >= s.goal) problems.push('goal reached but still playing');
   }
   const sumColors = s.clearedByColor.reduce((a, b) => a + b, 0);

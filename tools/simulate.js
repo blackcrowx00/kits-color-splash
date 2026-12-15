@@ -1,5 +1,5 @@
 // Play lots of games and check every rule invariant after every move.
-//   npm run simulate              (default: every level, 3000 random games, 60 dailies)
+//   npm run simulate              (default: every level, 3000 random games, 1000 with extra obstacles, 60 dailies)
 //   npm run simulate -- 2000      (random games per batch)
 // Prints any failing level/seed and exits with code 1 if anything broke.
 
@@ -80,7 +80,22 @@ for (let i = 0; i < randomGames; i++) {
   const n = 1 + pick.int(900);
   run(`level ${n} random #${i}`, () => play(levelFor(n), pick.int(50), randomPicker(1000 + i), `level ${n} random #${i}`));
 }
-// 3. Sixty days of dailies with the bot and a random player.
+// 3. Stress test: extra frozen stacks (R20) and locked spaces (R21) on real
+// levels, with random players and the bot.
+const obs = new Rng(77);
+for (let i = 0; i < Math.ceil(randomGames / 3); i++) {
+  const n = 1 + obs.int(600);
+  const base = levelFor(n);
+  const lvl = {
+    ...base,
+    frozen: obs.int(6),
+    iceMax: 1 + obs.int(3),
+    locks: Array.from({ length: obs.int(4) }, () => 5 + obs.int(Math.max(5, base.goal))),
+  };
+  const picker = i % 4 === 0 ? chooseMove : randomPicker(5000 + i);
+  run(`obstacles level ${n} #${i}`, () => play(lvl, obs.int(50), picker, `obstacles level ${n} #${i}`));
+}
+// 4. Sixty days of dailies with the bot and a random player.
 let key = DAILY_EPOCH;
 for (let d = 0; d < 60; d++) {
   const lvl = dailyLevel(key);

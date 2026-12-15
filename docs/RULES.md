@@ -68,6 +68,20 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
   (25) cells ask for proportionally fewer tiles. After level 500, levels keep
   coming forever using tuned settings with new seeds.
 
+## Obstacles
+
+- **R20 Frozen stacks.** Some levels start with stacks under ice (1 to
+  `iceMax` layers). A frozen stack doesn't slide: it never gives or takes tiles,
+  and you can't place on it. Each time a stack right next to it clears, one
+  layer of ice melts. When the last layer melts, it's a normal stack again and
+  slides at once if a neighbor's top matches. Frozen stacks sit on cells with at
+  least 3 neighbors and never touch each other.
+- **R21 Locked spaces.** Some levels have empty spaces with a number. You can't
+  place on a locked space until the tiles you've cleared in that level reach its
+  number; then it opens. Spaces open right after the move's clears, before the
+  win and lose checks. A locked space doesn't count as free room: if every open
+  space is full, the level is lost even if locked spaces remain.
+
 ## Daily Splash
 
 - **R17 Daily puzzle.** There's one puzzle per calendar day, the same for

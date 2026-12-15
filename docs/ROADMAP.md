@@ -22,16 +22,29 @@
 - [x] Tests: 87 unit tests, 21 browser tests, simulator (0 stuck games)
 - [ ] Play again on both iPhones: do the mixed stacks and colors feel right?
 
+## Family and obstacles (version 1.2.0, 2026-12-15)
+
+- [x] Frozen stacks (R20): from level 12, melted by clears next to them
+- [x] Locked spaces (R21): from level 22, open at a splashed-tile count
+- [x] First-time explanations, How to play entries, tap-to-explain
+- [x] Start over (Settings), keeping settings, dailies and family
+- [x] Family code: cloud backup and family leaderboard (Firestore, no accounts, works offline)
+- [x] Re-tuned all 500 levels with obstacles
+- [x] Tests: 109 unit tests, 31 browser tests, simulator (4,620 games, 0 stuck); on unseen deals levels miss their target by 0.067 on average
+- [ ] Firebase project set up and its Project ID in `web/cloud-config.js` (steps: docs/FAMILY-SETUP.md)
+- [ ] Both phones join the family; play through again from Level 1
+
 ## Next: play-test feedback (do this before adding anything)
 
 - Is the difficulty right? Levels 1-30 should feel easy; 30-100 should start to make you think.
   Adjust `LEVEL_CURVE` in `web/engine/levels.js`, then `npm run levels`.
 - Is anything hard to see or tap? Colors that look alike?
 - Is the slide direction ever surprising?
+- Do frozen stacks and locked spaces feel fair? Too many, too few?
 
 ## Later (ask before starting)
 
-- Family leaderboard: who's on the highest level, and daily results side by side.
-  Needs a small shared store (no accounts); design to be decided.
-- New board mechanics for variety (locked cells, frozen stacks), each with rules and tests first.
+- Hidden stacks (only the top color shows until uncovered).
+- Free helpers earned by winning: a hammer (remove one stack) and a shuffle (new offers).
+- Screenshots or videos of other games' levels from the family, to compare mechanics.
 - Level select / replay old levels.

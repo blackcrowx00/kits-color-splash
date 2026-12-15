@@ -73,6 +73,31 @@ export const LEVEL_CURVE = Object.freeze({
   tutorialHelp: 60,
   /** Levels after this one can start with stacks already on the board. */
   startStacksFrom: 8,
+  /** Frozen stacks (R20): first shown at frozenFrom, then on frozenPct percent of levels. */
+  frozenFrom: 12,
+  frozenPct: 40,
+  /** Most frozen stacks on a level, and most ice layers on one stack, from each level on. */
+  frozenSteps: [
+    [12, 1],
+    [25, 2],
+    [60, 3],
+    [120, 4],
+  ],
+  iceSteps: [
+    [12, 1],
+    [30, 2],
+    [80, 3],
+  ],
+  /** Locked spaces (R21): first shown at locksFrom, then on locksPct percent of levels. */
+  locksFrom: 22,
+  locksPct: 35,
+  lockSteps: [
+    [22, 1],
+    [50, 2],
+    [100, 3],
+  ],
+  /** Where locks open, as a share of the goal, for 1, 2 or 3 locks. */
+  lockShares: [[0.4], [0.3, 0.6], [0.25, 0.5, 0.75]],
 });
 
 function step(table, n) {
@@ -153,8 +178,27 @@ export function baseParams(n) {
     soloPct: c.soloPct,
     helpPct: tutorial ? c.tutorialHelp : Math.round(c.helpStart + (c.helpEnd - c.helpStart) * helpT),
     startStacks: n >= c.startStacksFrom && seed % 3 === 0 ? 2 + (seed % 4) : 0,
+    ...obstacles(n, kind),
     curveGoal: goal,
   };
+}
+
+/** Frozen stacks and locked spaces for level n (none on tutorials). */
+function obstacles(n, kind) {
+  const c = LEVEL_CURVE;
+  const out = { frozen: 0, iceMax: 0, lockCount: 0 };
+  if (kind === 'tutorial') return out;
+  const roll = (salt) => hashString(`${salt}:${n}`) % 100;
+  if (n === c.frozenFrom || (n > c.frozenFrom && roll('frozen') < c.frozenPct)) {
+    const most = step(c.frozenSteps, n);
+    out.frozen = n === c.frozenFrom ? 1 : 1 + (hashString(`frozen-count:${n}`) % most);
+    out.iceMax = step(c.iceSteps, n);
+  }
+  if (n === c.locksFrom || (n > c.locksFrom && roll('locks') < c.locksPct)) {
+    const most = step(c.lockSteps, n);
+    out.lockCount = n === c.locksFrom ? 1 : 1 + (hashString(`lock-count:${n}`) % most);
+  }
+  return out;
 }
 
 /** The goal for parameters p: the curve's goal, scaled down on small boards. */
@@ -206,6 +250,8 @@ export function toLevel(p, goal = p.goal) {
     soloPct: p.soloPct,
     helpPct: p.helpPct,
     startStacks: p.startStacks,
+    ...(p.frozen ? { frozen: p.frozen, iceMax: p.iceMax } : {}),
+    ...(p.lockCount ? { locks: LEVEL_CURVE.lockShares[p.lockCount - 1].map((f) => Math.max(5, Math.round((goal * f) / 5) * 5)) } : {}),
     goal,
     seed: p.seed,
   };

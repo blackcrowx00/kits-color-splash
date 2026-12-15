@@ -22,10 +22,18 @@ function walk(dir) {
 const webFiles = walk(WEB).map((p) => relative(WEB, p).split('\\').join('/'));
 const textFiles = webFiles.filter((f) => /\.(js|html|css|svg|webmanifest|json)$/.test(f));
 
-test('offline only: no web addresses anywhere in the game files (SVG namespace excepted)', () => {
+// The one web address the game may use: the family's cloud database, and only
+// from js/cloud.js (family sync is optional; the game itself never needs it).
+const CLOUD_API = 'https://firestore.googleapis.com/v1/projects/';
+
+test('offline only: no web addresses in the game files (SVG namespace and the family cloud in js/cloud.js excepted)', () => {
   const bad = [];
   for (const f of textFiles) {
-    const text = readFileSync(join(WEB, f), 'utf8').replaceAll('http://www.w3.org/2000/svg', '');
+    let text = readFileSync(join(WEB, f), 'utf8').replaceAll('http://www.w3.org/2000/svg', '');
+    if (f === 'js/cloud.js') {
+      assert.equal(text.split(CLOUD_API).length - 1, 1, 'js/cloud.js names the cloud address exactly once');
+      text = text.replaceAll(CLOUD_API, '');
+    }
     const m = text.match(/https?:\/\/[^\s'"`)]+/g);
     if (m) bad.push(`${f}: ${m.join(', ')}`);
   }

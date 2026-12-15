@@ -99,3 +99,53 @@ levels go up (like other games in the genre).
 
 Changing the curve changes every level and daily from this version on. A
 level or daily already in progress keeps its own deal.
+
+## 2026-12-15: Version 1.2.0: frozen stacks and locked spaces
+
+The family asked for the obstacles they know from other games in the genre.
+
+- **Frozen stacks (R20):** a stack under 1-3 layers of ice can't slide, be
+  stacked on or clear. Each clear in a cell next to it melts one layer. Ice
+  goes only on stacks with 3+ neighbors, never next to other ice, so a frozen
+  stack can always be melted. First seen at level 12 (always), then on about
+  40% of normal levels. The curve rises to 4 frozen stacks (level 120) and 3
+  layers of ice (level 80); the tuner may move a level one step either way.
+- **Locked spaces (R21):** an empty cell with a padlock opens once the level's
+  splashed-tile count reaches its number. Locks open before the win and lose
+  checks, so a move that opens a lock never loses. First seen at level 22
+  (always), then on about 35% of normal levels; up to 3 by level 100. Lock
+  numbers are fixed shares of the goal (40%; 30/60%; 25/50/75%).
+- Tutorials have no obstacles. Each obstacle is explained the first time it
+  appears, then stays under How to play. Tapping one explains it again.
+- The tuner can soften or add to a level's obstacles (one fewer or more frozen
+  stack, ice layer or lock), but a level that has them keeps at least one. It
+  now tries tweaks from its 3 closest settings each round, up to 4 rounds:
+  following only the single closest got stuck when one step overshot (one
+  color fewer jumped a level from too hard to too easy).
+- Earlier levels changed too (the family is starting over), so "Start over"
+  in Settings goes back to Level 1 and keeps settings, dailies and family.
+
+## 2026-12-15: Family code instead of Apple or Google sign-in
+
+The family wants a leaderboard and automatic backup. Apple or Google sign-in
+would need a paid Apple developer account (Sign in with Apple on the web), an
+auth service, login screens and an online check at start. Instead each phone
+types a display name and a shared family code.
+
+- Storage: Google Firebase Firestore (free Spark plan), called with plain
+  `fetch` on its REST API. No SDK and no new dependency.
+- One record per player at `families/{code}/players/{name-id}`: name, level, a
+  small summary (levels won, tiles, best combo, streak, last 7 dailies) and a
+  backup code of the save. Size limits are checked in the rules and in
+  `web/engine/family.js`.
+- Access: the Firestore rules allow only the family code's path. The code acts
+  as a shared password; the project ID and API key are public by design. The
+  real code is never committed (the repo's rules use `FAMILY_CODE`).
+- Offline first: the game never waits for the network. A change made offline
+  is marked and sent when the phone is back online or the game reopens.
+- Joining with a name that already has a record offers that record's level
+  back (new phone) or keeps the phone's level (overwrites the family copy).
+- This is the one exception to "no outside URLs": `web/js/cloud.js` may name
+  the Firestore API once. A test checks no other file has any URL. With no
+  project ID in `web/cloud-config.js`, nothing is ever requested.
+- Setup steps: `docs/FAMILY-SETUP.md`.

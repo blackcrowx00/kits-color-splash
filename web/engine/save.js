@@ -4,6 +4,7 @@
 import { hashString } from './rng.js';
 import { checkInvariants, STATE_VERSION } from './engine.js';
 import { previousDay } from './calendar.js';
+import { cleanName, cleanCode } from './family.js';
 
 export const SAVE_VERSION = 1;
 export const BACKUP_PREFIX = 'KCS1';
@@ -21,6 +22,10 @@ export function defaultSave() {
     settings: { sound: true, symbols: false },
     daily: {},
     seenTutorial: false,
+    /** Obstacle intros already shown (R20 frozen, R21 locks). */
+    seenTips: { frozen: false, locks: false },
+    /** This phone's family membership { name, code }, or null. Not in backup codes. */
+    family: null,
   };
 }
 
@@ -86,6 +91,12 @@ export function normalizeSave(raw) {
     }
   }
   out.seenTutorial = raw.seenTutorial === true;
+  if (isObj(raw.family) && cleanName(raw.family.name) && cleanCode(raw.family.code)) {
+    out.family = { name: cleanName(raw.family.name), code: cleanCode(raw.family.code) };
+  }
+  if (isObj(raw.seenTips)) {
+    for (const k of Object.keys(out.seenTips)) out.seenTips[k] = raw.seenTips[k] === true;
+  }
   const lg = raw.levelGame;
   if (validGameState(lg) && lg.mode === 'level' && lg.levelN === out.level) out.levelGame = lg;
   const dg = raw.dailyGame;
@@ -125,7 +136,7 @@ function fromBase64Url(s) {
 /** A copy-and-paste code holding progress, stats, settings and daily results (not games in progress). */
 export function makeBackupCode(save) {
   const s = normalizeSave(save);
-  const payload = { ...s, levelGame: null, dailyGame: null };
+  const payload = { ...s, levelGame: null, dailyGame: null, family: null };
   const json = JSON.stringify(payload);
   const body = toBase64Url(json);
   const check = hashString(json).toString(36);

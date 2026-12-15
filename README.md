@@ -3,8 +3,9 @@
 A free, ad-free, offline color-stacking puzzle for the family. Drag stacks of
 hexagon tiles onto the board; matching colors slide together; 10 of one color
 on top splash away. 500 tuned levels (then endless), a Daily Splash to share in
-the family chat, three undos per try, and no timers, ads, purchases, lives or
-tracking.
+the family chat, frozen stacks and locked spaces, an optional family
+leaderboard with cloud backup ([docs/FAMILY-SETUP.md](docs/FAMILY-SETUP.md)), three undos per
+try, and no timers, ads, purchases, lives or tracking.
 
 **Play:** https://blackcrowx00.github.io/kits-color-splash/ (after GitHub Pages
 is switched on, see below). Phone setup steps: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.md).
@@ -14,10 +15,10 @@ is switched on, see below). Phone setup steps: [docs/PHONE-SETUP.md](docs/PHONE-
 ```
 npm ci              # dev tools only (Playwright); the game itself has no dependencies
 npm start           # http://localhost:8080 (and your Wi-Fi address for a phone)
-npm test            # 83 unit tests: rules, levels, daily, saving, project checks
-npm run test:e2e    # 21 browser tests on iPhone-sized screens (Chromium)
+npm test            # 109 unit tests: rules, levels, daily, saving, family, project checks
+npm run test:e2e    # 31 browser tests on iPhone-sized screens (Chromium)
 npm run simulate    # thousands of games, every invariant checked, 0 stuck games
-npm run levels      # re-tune levels 1-500 into web/data/levels.js (about 1.5 min)
+npm run levels      # re-tune levels 1-500 into web/data/levels.js (about 15 min)
 npm run icons       # re-render the PNG icons from web/icons/icon.svg
 ```
 

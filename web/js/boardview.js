@@ -32,6 +32,39 @@ export function tileStep(len) {
   return len > 10 ? Math.max(1.2, 24 / len) : TILE;
 }
 
+/** Ice over a frozen stack (R20): a frosty shell and a badge with the layers left. */
+export function drawIce(parent, x, y, len, layers) {
+  const g = el('g', { class: 'ice', 'data-ice': layers }, parent);
+  const step = tileStep(len);
+  const topY = y - (len - 1) * step;
+  const h = (len - 1) * step + TILE + 0.6;
+  // Shell: the top face plus the full side, tinted icy blue.
+  el('polygon', { points: sidePoints(x, topY, FACE + 0.6, h), class: 'ice-side' }, g);
+  el('polygon', { points: hexPoints(x, topY, FACE + 0.6), class: 'ice-top' }, g);
+  // A few frost streaks.
+  el('path', { d: `M ${x - 5} ${topY - 2} l 3 2.4 M ${x + 2.5} ${topY - 4.5} l 2.6 2 M ${x - 1} ${topY + 3.5} l 3.2 1.8`, class: 'ice-streak' }, g);
+  // Badge: snowflake and layers left.
+  const bx = x + FACE * 0.62;
+  const by = topY - FACE * 0.62;
+  el('circle', { cx: bx, cy: by, r: 4.1, class: 'ice-badge' }, g);
+  const flake = el('g', { class: 'ice-flake', transform: `translate(${(bx - 1.5).toFixed(2)} ${by.toFixed(2)})` }, g);
+  for (const a of [0, 60, 120]) el('line', { x1: 0, y1: -2, x2: 0, y2: 2, transform: `rotate(${a})` }, flake);
+  const t = el('text', { x: bx + 1.9, y: by + 1.7, class: 'ice-num' }, g);
+  t.textContent = String(layers);
+  return g;
+}
+
+/** A locked space (R21): a padlock and the tiles needed to open it. */
+export function drawLock(parent, x, y, need) {
+  const g = el('g', { class: 'lock', 'data-lock': need }, parent);
+  el('polygon', { points: hexPoints(x, y, S * 0.93), class: 'lock-cell' }, g);
+  el('path', { d: `M ${x - 2.6} ${y - 2.2} v -1.6 a 2.6 2.6 0 0 1 5.2 0 v 1.6`, class: 'lock-shackle' }, g);
+  el('rect', { x: x - 3.6, y: y - 2.4, width: 7.2, height: 5.4, rx: 1.2, class: 'lock-body' }, g);
+  const t = el('text', { x, y: y + 8.2, class: 'lock-num' }, g);
+  t.textContent = String(need);
+  return g;
+}
+
 /** Draw a stack (bottom -> top) with its base centered at (x, y). */
 export function drawStack(parent, stack, x, y, { symbols = false, label = true } = {}) {
   const g = el('g', {}, parent);
@@ -132,25 +165,41 @@ export class BoardView {
     this.previewLayer = el('g', { class: 'preview', 'pointer-events': 'none' }, svg);
     this.fxLayer = el('g', { class: 'fx', 'pointer-events': 'none' }, svg);
     this.stackEls = new Array(state.cells.length).fill(null);
+    this.ice = null;
+    this.locks = null;
   }
 
-  /** Draw every stack. */
-  render(board) {
+  /** Draw every stack, the ice on frozen stacks and the locked spaces. */
+  render(board, ice = this.ice, locks = this.locks) {
+    this.ice = ice || board.map(() => 0);
+    this.locks = locks || board.map(() => 0);
     this.stackLayer.replaceChildren();
     this.stackEls = new Array(board.length).fill(null);
     for (const i of this.order) {
-      if (!board[i].length) continue;
       const p = this.centers[i];
+      if (!board[i].length) {
+        if (this.locks[i]) drawLock(this.stackLayer, p.x, p.y, this.locks[i]).setAttribute('data-locked', i);
+        continue;
+      }
       const g = drawStack(this.stackLayer, board[i], p.x, p.y, { symbols: this.symbols });
       g.setAttribute('data-stack', i);
+      if (this.ice[i]) drawIce(g, p.x, p.y, board[i].length, this.ice[i]);
       this.stackEls[i] = g;
     }
     this.board = board;
-    this.cellEls.forEach((c, i) => c.classList.toggle('filled', board[i].length > 0));
+    this.cellEls.forEach((c, i) => {
+      c.classList.toggle('filled', board[i].length > 0);
+      c.classList.toggle('locked', !board[i].length && this.locks[i] > 0);
+    });
+  }
+
+  /** True if a stack can be placed on cell i (empty and not locked). */
+  isOpen(i) {
+    return i >= 0 && !this.board[i].length && !this.locks[i];
   }
 
   setDropTargets(on) {
-    this.cellEls.forEach((c, i) => c.classList.toggle('target', on && !this.board[i].length));
+    this.cellEls.forEach((c, i) => c.classList.toggle('target', on && this.isOpen(i)));
   }
 
   setHover(cell) {
@@ -208,9 +257,11 @@ export class BoardView {
   }
 
 
-  /** Animate a move's events, starting from board `start`. */
-  async play(events, start) {
+  /** Animate a move's events, starting from board `start` (and its ice and locks). */
+  async play(events, start, startIce, startLocks) {
     const display = start.map((s) => s.slice());
+    this.ice = (startIce || start.map(() => 0)).slice();
+    this.locks = (startLocks || start.map(() => 0)).slice();
     for (const e of events) {
       if (e.type === 'place') {
         display[e.cell] = e.stack.slice();
@@ -257,6 +308,21 @@ export class BoardView {
         this.sound?.play('clear', e.wave);
         this.burst(top.x, top.y, PALETTE[e.color].hex, e.count);
         await this.wait(260);
+      } else if (e.type === 'thaw') {
+        this.ice[e.cell] = e.left;
+        this.render(display);
+        this.sound?.play('thaw');
+        const p = this.centers[e.cell];
+        const st = display[e.cell];
+        this.burst(p.x, p.y - (st.length - 1) * tileStep(st.length), '#bfeaff', 0, { text: e.left ? `❄${e.left}` : 'Thawed!' });
+        await this.wait(e.left ? 220 : 320);
+      } else if (e.type === 'unlock') {
+        this.locks[e.cell] = 0;
+        this.render(display);
+        this.sound?.play('unlock');
+        const p = this.centers[e.cell];
+        this.burst(p.x, p.y, '#ffc928', 0, { text: 'Open!' });
+        await this.wait(260);
       } else if (e.type === 'combo' && e.waves >= 2) {
         this.onCombo?.(e.waves);
       }
@@ -264,8 +330,8 @@ export class BoardView {
     return display;
   }
 
-  /** Splash particles and a floating "+N". Does not block. */
-  burst(x, y, color, count) {
+  /** Splash particles and a floating "+N" (or other text). Does not block. */
+  burst(x, y, color, count, { text = `+${count}` } = {}) {
     if (this.fast) return;
     const g = el('g', {}, this.fxLayer);
     const parts = [];
@@ -277,7 +343,7 @@ export class BoardView {
     }
     const ring = el('circle', { cx: x, cy: y, r: 2, fill: 'none', stroke: color, 'stroke-width': 1.6 }, g);
     const txt = el('text', { x, y, class: 'fx-plus' }, g);
-    txt.textContent = `+${count}`;
+    txt.textContent = text;
     this.tween(650, (t) => {
       for (const p of parts) {
         p.c.setAttribute('cx', (x + Math.cos(p.a) * p.d * t).toFixed(2));

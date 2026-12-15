@@ -22,27 +22,112 @@ export async function setup() {
   };
 }
 
+export const CLOUD_API = 'https://firestore.googleapis.com/v1/projects/';
+const FIELDS = ['name', 'level', 'summary', 'backup', 'updated', 'v'];
+
+/**
+ * A stand-in for the family's Firestore database, holding records in memory.
+ * It answers the two calls js/cloud.js makes (list players, save a player) and
+ * enforces the same rules as docs/firestore.rules: only `code` may read or
+ * write, and every field must have the right type and size.
+ */
+export class FakeCloud {
+  constructor(code = 'TESTFAM', projectId = 'test-project') {
+    this.code = code;
+    this.projectId = projectId;
+    this.docs = new Map(); // "family/player" -> fields
+    this.offline = false;
+    this.calls = [];
+    this.writes = 0; // successful saves
+  }
+
+  async handle(route) {
+    const req = route.request();
+    const url = new URL(req.url());
+    this.calls.push(`${req.method()} ${url.pathname}`);
+    if (this.offline) return route.abort('internetdisconnected');
+    const prefix = `/v1/projects/${this.projectId}/databases/(default)/documents/`;
+    const path = decodeURIComponent(url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : '');
+    const parts = path.split('/');
+    const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, PATCH', 'access-control-allow-headers': 'content-type' } });
+    if (parts[0] !== 'families' || parts[2] !== 'players') return json(404, { error: { code: 404 } });
+    if (parts[1] !== this.code) return json(403, { error: { code: 403, status: 'PERMISSION_DENIED' } });
+    const docName = (id) => `projects/${this.projectId}/databases/(default)/documents/families/${parts[1]}/players/${id}`;
+    if (req.method() === 'GET' && parts.length === 3) {
+      const documents = [...this.docs.entries()].filter(([k]) => k.startsWith(`${parts[1]}/`)).map(([k, fields]) => ({ name: docName(k.split('/')[1]), fields }));
+      return json(200, documents.length ? { documents } : {});
+    }
+    if (req.method() === 'PATCH' && parts.length === 4) {
+      const fields = (req.postDataJSON() || {}).fields || {};
+      const keys = Object.keys(fields).sort();
+      const str = (k, max) => typeof fields[k]?.stringValue === 'string' && fields[k].stringValue.length <= max;
+      const int = (k) => /^-?\d+$/.test(String(fields[k]?.integerValue ?? 'x'));
+      const ok =
+        parts[3].length >= 1 &&
+        parts[3].length <= 40 &&
+        JSON.stringify(keys) === JSON.stringify([...FIELDS].sort()) &&
+        str('name', 20) &&
+        fields.name.stringValue.length >= 1 &&
+        int('level') &&
+        Number(fields.level.integerValue) >= 1 &&
+        str('summary', 4000) &&
+        str('backup', 60000) &&
+        str('updated', 40) &&
+        int('v');
+      if (!ok) return json(403, { error: { code: 403, status: 'PERMISSION_DENIED' } });
+      this.docs.set(`${parts[1]}/${parts[3]}`, fields);
+      this.writes++;
+      return json(200, { name: docName(parts[3]), fields });
+    }
+    return json(400, { error: { code: 400 } });
+  }
+
+  /** A stored record as plain values (for test checks). */
+  record(player) {
+    const f = this.docs.get(`${this.code}/${player}`);
+    if (!f) return null;
+    return { name: f.name.stringValue, level: Number(f.level.integerValue), summary: JSON.parse(f.summary.stringValue), backup: f.backup.stringValue };
+  }
+}
+
 /**
  * Open a page on a phone-sized context. Collects console errors, page errors
- * and any request that leaves the local server.
+ * and any request that leaves the local server. Family sync is off unless a
+ * FakeCloud is passed as `cloud`; the real cloud is never contacted.
  */
-export async function openPage(env, { phone = 'iphone13', query = '?test&fast&nosw', permissions = [], init } = {}) {
+export async function openPage(env, { phone = 'iphone13', query = '?test&fast&nosw', permissions = [], init, cloud = null } = {}) {
   const context = await env.browser.newContext({ ...PHONES[phone], permissions });
   const page = await context.newPage();
+  const config = `export const CLOUD = Object.freeze({ projectId: ${JSON.stringify(cloud ? cloud.projectId : '')}, apiKey: '' });`;
+  await page.route('**/cloud-config.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: config }));
+  if (cloud) await page.route(`${CLOUD_API}**`, (route) => cloud.handle(route));
   const problems = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+    if (m.type() !== 'error') return;
+    // A cloud request blocked by "no internet" is expected; the browser logs it.
+    const fromCloud = (m.location()?.url || '').startsWith(CLOUD_API);
+    if (cloud && fromCloud && m.text().includes('ERR_INTERNET_DISCONNECTED')) return;
+    problems.push(`console: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('request', (r) => {
-    if (!r.url().startsWith(env.base) && !r.url().startsWith('data:')) problems.push(`external request: ${r.url()}`);
+    const toFake = cloud && r.url().startsWith(`${CLOUD_API}${cloud.projectId}/`);
+    if (!r.url().startsWith(env.base) && !r.url().startsWith('data:') && !toFake) problems.push(`external request: ${r.url()}`);
   });
-  page.on('requestfailed', (r) => problems.push(`failed request: ${r.url()}`));
+  page.on('requestfailed', (r) => {
+    // An expected "no internet": the fake cloud only fails this way while offline.
+    if (cloud && r.url().startsWith(CLOUD_API) && (r.failure()?.errorText || '').includes('ERR_INTERNET_DISCONNECTED')) return;
+    problems.push(`failed request: ${r.url()}`);
+  });
   if (init) await page.addInitScript(init);
   await page.goto(env.base + query);
   await page.waitForSelector('#play-btn');
   return { context, page, problems };
 }
+
+/** A returning player who has already read the frozen-stack and locked-space explanations. */
+export const SEEN_TIPS = Object.freeze({ frozen: true, locks: true });
 
 /** Put a save in place before the app loads (then reload). */
 export async function setSave(page, patch) {

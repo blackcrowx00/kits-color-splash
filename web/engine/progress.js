@@ -2,6 +2,7 @@
 // Pure: each function takes a save and returns a new save (and a game state).
 
 import { newGame } from './engine.js';
+import { defaultSave } from './save.js';
 
 const copy = (save) => JSON.parse(JSON.stringify(save));
 
@@ -82,5 +83,21 @@ export function updateDailyGame(save, key, before, after, action) {
       try: Math.max(1, entry.tries),
     };
   }
+  return s;
+}
+
+/**
+ * Start the levels over from level 1 (a fresh play-through). Stats and intros
+ * reset; settings, daily results and family membership stay.
+ */
+export function startOver(save) {
+  const s = copy(save);
+  const fresh = defaultSave();
+  s.level = 1;
+  s.attempt = 0;
+  s.levelGame = null;
+  s.stats = fresh.stats;
+  s.seenTutorial = false;
+  s.seenTips = fresh.seenTips;
   return s;
 }

@@ -1,0 +1,30 @@
+rules_version = '2';
+
+// Kit's Color Splash family sync rules. Paste into Firebase console >
+// Firestore Database > Rules, replace FAMILY_CODE with your family code
+// (capital letters and digits, the same code every phone types), and Publish.
+// Keep the real code out of this public repository.
+//
+// Each player has one record: families/{code}/players/{player}
+// The fields and limits match web/engine/family.js (LIMITS, NAME_MAX).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /families/{family}/players/{player} {
+      allow read, delete: if family == 'FAMILY_CODE';
+      allow create, update: if family == 'FAMILY_CODE'
+        && player.size() >= 1 && player.size() <= 40
+        && request.resource.data.keys().hasOnly(['name', 'level', 'summary', 'backup', 'updated', 'v'])
+        && request.resource.data.keys().hasAll(['name', 'level', 'summary', 'backup', 'updated', 'v'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 20
+        && request.resource.data.level is int
+        && request.resource.data.level >= 1 && request.resource.data.level <= 1000000
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 4000
+        && request.resource.data.backup is string && request.resource.data.backup.size() <= 60000
+        && request.resource.data.updated is string && request.resource.data.updated.size() <= 40
+        && request.resource.data.v is int;
+    }
+    // Everything else is closed.
+  }
+}

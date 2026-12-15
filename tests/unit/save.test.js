@@ -138,3 +138,13 @@ test('R19 daily streak counts days in a row with a win', () => {
   s.daily['2026-12-16'] = { won: false, tries: 2 };
   assert.equal(dailyStreak(s, '2026-12-16'), 3);
 });
+
+test('R19 family membership is kept in the save but left out of backup codes', () => {
+  const s = normalizeSave({ level: 7, family: { name: ' Kit ', code: 'abcd' } });
+  assert.deepEqual(s.family, { name: 'Kit', code: 'ABCD' });
+  assert.equal(normalizeSave({ family: { name: '', code: 'ABCD' } }).family, null);
+  assert.equal(normalizeSave({ family: { name: 'Kit', code: 'x' } }).family, null);
+  const back = readBackupCode(makeBackupCode(s)).save;
+  assert.equal(back.level, 7);
+  assert.equal(back.family, null);
+});

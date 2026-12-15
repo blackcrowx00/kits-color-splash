@@ -2,7 +2,7 @@
 // opens and plays with no internet. Bump VERSION (here and in version.js) for
 // every release; a test checks they match and that FILES lists every file.
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CACHE = `kits-color-splash-${VERSION}`;
 
 const FILES = [
@@ -10,6 +10,7 @@ const FILES = [
   'index.html',
   'styles.css',
   'version.js',
+  'cloud-config.js',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/apple-touch-icon.png',
@@ -18,6 +19,7 @@ const FILES = [
   'js/app.js',
   'js/art.js',
   'js/boardview.js',
+  'js/cloud.js',
   'js/sound.js',
   'js/storage.js',
   'engine/bot.js',
@@ -25,6 +27,7 @@ const FILES = [
   'engine/catalog.js',
   'engine/daily.js',
   'engine/engine.js',
+  'engine/family.js',
   'engine/hex.js',
   'engine/levels.js',
   'engine/progress.js',

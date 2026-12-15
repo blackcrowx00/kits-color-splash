@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, openPage, setSave, botMove, cellCenter, tapPlace, waitIdle, startLevel } from './harness.js';
+import { setup, openPage, setSave, botMove, cellCenter, tapPlace, waitIdle, startLevel, SEEN_TIPS } from './harness.js';
 
 let env;
 before(async () => {
@@ -162,7 +162,7 @@ test('R19 a level in progress comes back exactly after closing the app', async (
 
 test('R11 R12 losing shows the full-board screen; undo brings the game back; try again starts a new attempt', async () => {
   const { page, problems, context } = await openPage(env);
-  await setSave(page, { level: 40, seenTutorial: true });
+  await setSave(page, { level: 40, seenTutorial: true, seenTips: SEEN_TIPS });
   await page.click('#play-btn');
   // Fill the board as fast as possible (always the first open spot).
   for (let i = 0; i < 300; i++) {
@@ -170,7 +170,7 @@ test('R11 R12 losing shows the full-board screen; undo brings the game back; try
     if (s.status !== 'playing') break;
     await page.evaluate(async () => {
       const st = window.__kcs.state;
-      await window.__kcs.place(st.tray.findIndex(Boolean), st.board.findIndex((x) => !x.length));
+      await window.__kcs.place(st.tray.findIndex(Boolean), st.board.findIndex((x, i) => !x.length && !(st.locks?.[i] > 0)));
     });
   }
   assert.equal((await state(page)).status, 'lost');
@@ -185,13 +185,13 @@ test('R11 R12 losing shows the full-board screen; undo brings the game back; try
   // Lose again, then try again.
   await page.evaluate(async () => {
     const st = window.__kcs.state;
-    await window.__kcs.place(st.tray.findIndex(Boolean), st.board.findIndex((x) => !x.length));
+    await window.__kcs.place(st.tray.findIndex(Boolean), st.board.findIndex((x, i) => !x.length && !(st.locks?.[i] > 0)));
   });
   if ((await state(page)).status === 'playing') {
     for (let i = 0; i < 100 && (await state(page)).status === 'playing'; i++) {
       await page.evaluate(async () => {
         const st = window.__kcs.state;
-        await window.__kcs.place(st.tray.findIndex(Boolean), st.board.findIndex((x) => !x.length));
+        await window.__kcs.place(st.tray.findIndex(Boolean), st.board.findIndex((x, i) => !x.length && !(st.locks?.[i] > 0)));
       });
     }
   }
@@ -222,7 +222,7 @@ test('R12 the undo button restores the last move and counts down', async () => {
 
 test('animations at normal speed play through without errors (including a combo)', async () => {
   const { page, problems, context } = await openPage(env, { query: '?test&nosw' });
-  await setSave(page, { level: 60, seenTutorial: true });
+  await setSave(page, { level: 60, seenTutorial: true, seenTips: SEEN_TIPS });
   await page.click('#play-btn');
   for (let i = 0; i < 14; i++) {
     const s = await state(page);

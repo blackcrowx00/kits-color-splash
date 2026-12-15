@@ -25,7 +25,7 @@ An original game in the "hex sort" genre; never copy another game's name, art or
 1. The engine is pure: `applyAction(state, action) -> { state, events } | { error }`, plain JSON state, randomness only from the seeded `Rng`.
 2. Engine files must run unchanged in Node and Safari: relative imports ending in `.js`, no package or `node:` imports.
 3. Nothing hard-coded: rule numbers live in `web/engine/rules.js`, the difficulty curve in `LEVEL_CURVE` (`web/engine/levels.js`).
-4. Works with no internet: no CDN, web fonts, remote images or analytics; relative URLs only. A test fails on any `http(s)://` in `web/` (the SVG namespace aside).
+4. Works with no internet: no CDN, web fonts, remote images or analytics; relative URLs only. A test fails on any `http(s)://` in `web/` (the SVG namespace aside), except the Firestore API named once in `web/js/cloud.js` for the optional family sync, which must never block play.
 5. Every rule in `docs/RULES.md` has an ID and a test whose name includes it (a test checks). Write the test first.
 6. Don't change rules, settings defaults or the level curve without asking. Changing the engine or curve means re-running `npm run levels` and committing the new `web/data/levels.js`; changing `Rng` or level seeds changes every level and daily for players, so don't.
 7. Phone-first: tap targets of at least 44px (a test checks on an iPhone SE-sized screen), no hover-only controls.

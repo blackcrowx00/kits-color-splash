@@ -1,15 +1,17 @@
 // Kit's Color Splash: screens, input, and saving. The rules live in ../engine/.
 
 import { drawSky, drawLogo, el } from './art.js';
-import { BoardView, drawStack } from './boardview.js';
+import { BoardView, drawStack, drawIce, drawLock } from './boardview.js';
 import { Sound } from './sound.js';
 import { loadSave, writeSave, askPersistent, todayKey } from './storage.js';
-import { applyAction } from '../engine/engine.js';
+import { applyAction, iceOf, locksOf } from '../engine/engine.js';
 import { levelFor } from '../engine/catalog.js';
 import { dailyLevel, dailyNumber } from '../engine/daily.js';
 import { dailyShareText } from '../engine/share.js';
-import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame } from '../engine/progress.js';
+import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame, startOver } from '../engine/progress.js';
 import { makeBackupCode, readBackupCode, dailyStreak } from '../engine/save.js';
+import { cleanName, cleanCode, playerId, playerRecord, leaderboard, todayText } from '../engine/family.js';
+import { cloudReady, listFamily, putRecord } from './cloud.js';
 import { prettyDate } from '../engine/calendar.js';
 import { PALETTE } from '../engine/rules.js';
 import { VERSION } from '../version.js';
@@ -106,7 +108,7 @@ function startGame(kind, key, state) {
   selected = -1;
   view.symbols = save.settings.symbols;
   view.setLevel(state);
-  view.render(state.board);
+  view.render(state.board, iceOf(state), locksOf(state));
   renderTray();
   renderHud();
   showScreen('game');
@@ -114,6 +116,54 @@ function startGame(kind, key, state) {
   if (state.status === 'lost') loseModal();
   else if (state.status === 'won' && kind === 'daily') dailyDoneModal();
   else if (!save.seenTutorial) howToModal(true);
+  else showNewTips();
+}
+
+/** The first time a game has frozen stacks or locked spaces, explain them (R20, R21). */
+function showNewTips() {
+  if (!game) return;
+  const s = game.state;
+  if (!save.seenTips.frozen && iceOf(s).some((n) => n > 0)) tipModal('frozen');
+  else if (!save.seenTips.locks && locksOf(s).some((n) => n > 0)) tipModal('locks');
+}
+
+const TIPS = {
+  frozen: {
+    title: 'New: Frozen stacks',
+    text: "A frozen stack can't slide or be stacked on. Splash 10 tiles right next to it to melt one layer of ice. The number on the snowflake shows how many layers are left.",
+  },
+  locks: {
+    title: 'New: Locked spaces',
+    text: 'A locked space opens once you have splashed the number of tiles shown on it in this level. Until then you can\'t place a stack there.',
+  },
+};
+
+function tipPicture(kind) {
+  const svg = el('svg', { viewBox: kind === 'frozen' ? '-14 -30 28 40' : '-12 -14 24 26', class: 'tip-art', 'aria-hidden': 'true' });
+  if (kind === 'frozen') {
+    const stack = [1, 1, 1, 0, 0, 0, 0];
+    drawIce(drawStack(svg, stack, 0, 0), 0, 0, stack.length, 2);
+  } else {
+    drawLock(svg, 0, 0, 40);
+  }
+  return svg;
+}
+
+function tipModal(kind) {
+  openModal(
+    h('h2', {}, TIPS[kind].title),
+    tipPicture(kind),
+    h('p', {}, TIPS[kind].text),
+    h('p', { class: 'small-note' }, 'You can read this again any time under How to play.'),
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'tip-ok', onclick: () => {
+        save.seenTips[kind] = true;
+        persist();
+        closeModal();
+        showNewTips();
+      } }, 'Got it'),
+    ),
+  );
 }
 
 function playLevel() {
@@ -211,13 +261,14 @@ async function doPlace(slot, cell) {
   renderHud();
   $('undo-btn').disabled = true;
   try {
-    await view.play(r.events, before.board);
+    await view.play(r.events, before.board, iceOf(before), locksOf(before));
   } finally {
-    view.render(r.state.board);
+    view.render(r.state.board, iceOf(r.state), locksOf(r.state));
     renderTray();
     busy = false;
     renderHud();
   }
+  if (r.state.status !== 'playing') requestSync();
   if (r.state.status === 'won') {
     sound.play('win');
     setTimeout(() => (game.kind === 'level' ? winModal(r.state) : dailyDoneModal()), FAST ? 0 : 450);
@@ -244,7 +295,7 @@ function doUndo() {
   closeModal();
   selected = -1;
   view.clearPreview();
-  view.render(r.state.board);
+  view.render(r.state.board, iceOf(r.state), locksOf(r.state));
   renderTray();
   renderHud();
   sound.play('tap');
@@ -279,7 +330,7 @@ function onDragMove(e) {
   const y = e.clientY - drag.lift;
   moveGhost(e.clientX, y);
   const cell = view.cellAt(e.clientX, y);
-  const ok = cell >= 0 && !game.state.board[cell].length ? cell : -1;
+  const ok = view.isOpen(cell) ? cell : -1;
   if (ok !== drag.cell) {
     drag.cell = ok;
     view.setHover(ok);
@@ -341,9 +392,20 @@ function moveGhost(x, y) {
 
 $('board').addEventListener('click', (e) => {
   sound.unlock();
-  if (busy || !game || selected < 0) return;
+  if (busy || !game) return;
   const cell = view.cellAt(e.clientX, e.clientY);
-  if (cell >= 0 && !game.state.board[cell].length) doPlace(selected, cell);
+  if (cell < 0) return;
+  const ice = iceOf(game.state)[cell];
+  const lock = locksOf(game.state)[cell];
+  if (ice > 0) {
+    toast(`Frozen: splash 10 next to it to melt the ice (${ice} ${ice === 1 ? 'layer' : 'layers'} left).`);
+    return;
+  }
+  if (lock > 0 && !game.state.board[cell].length) {
+    toast(`Locked: opens when you've splashed ${lock} tiles (${game.state.cleared} so far).`);
+    return;
+  }
+  if (selected >= 0 && view.isOpen(cell)) doPlace(selected, cell);
 });
 
 // ---------------------------------------------------------------- modals
@@ -417,6 +479,7 @@ function dailyDoneModal(keyIn) {
       h('button', { class: 'modal-btn coral', id: 'share-btn', onclick: () => shareDaily(key) }, 'Share with family'),
       lost ? undoButton() : null,
       h('button', { class: 'modal-btn teal', id: 'daily-again-btn', onclick: () => playDaily({ fresh: true }) }, last.won ? 'Play it again' : 'Try again'),
+      save.family ? h('button', { class: 'modal-btn', id: 'daily-family-btn', onclick: familyModal }, 'Family results') : null,
       h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
     ),
   );
@@ -473,6 +536,8 @@ function howToModal(first = false) {
     step('2', 'When the top colors of two neighbors match, those tiles slide together.'),
     step('3', 'Get 10 of one color on top and they splash away! Splash enough tiles to finish the level.'),
     step('4', "If the board fills up, use Undo or try again. There's no timer — take your time."),
+    save.seenTips.frozen ? step('❄', TIPS.frozen.text) : null,
+    save.seenTips.locks ? step('🔒', TIPS.locks.text) : null,
     btns(
       h('button', { class: 'modal-btn coral', id: 'howto-ok', onclick: () => {
         if (!save.seenTutorial) {
@@ -513,10 +578,30 @@ function settingsModal() {
     btns(
       h('button', { class: 'modal-btn teal', id: 'backup-btn', onclick: backupModal }, 'Back up my progress'),
       h('button', { class: 'modal-btn', id: 'restore-btn', onclick: restoreModal }, 'Restore from a backup'),
+      startOverButton(),
       h('button', { class: 'modal-btn coral', onclick: closeModal }, 'Done'),
     ),
     h('p', { class: 'version' }, `Version ${VERSION}`),
   );
+}
+
+/** Start the levels over from level 1. Asks twice: it can't be undone (except from a backup). */
+function startOverButton() {
+  const b = h('button', { class: 'modal-btn', id: 'start-over-btn' }, 'Start over from Level 1');
+  b.addEventListener('click', () => {
+    if (b.dataset.confirm !== 'yes') {
+      b.dataset.confirm = 'yes';
+      b.textContent = `Yes, leave Level ${save.level} and start over`;
+      return;
+    }
+    save = startOver(save);
+    persist();
+    closeModal();
+    goHome();
+    toast('Back to Level 1. Have fun!');
+    requestSync();
+  });
+  return b;
 }
 
 function backupModal() {
@@ -559,14 +644,238 @@ function restoreModal() {
       msg.textContent = `The backup is at Level ${r.save.level}. Tap again to restore it.`;
       return;
     }
-    save = r.save;
+    save = { ...r.save, family: save.family }; // this phone stays in its family
     sound.enabled = save.settings.sound;
     persist();
     goHome();
     toast(`Restored! You're on Level ${save.level}.`);
+    requestSync();
   });
   openModal(h('h2', {}, 'Restore progress'), msg, ta, btns(go, h('button', { class: 'modal-btn', onclick: settingsModal }, 'Back')));
 }
+
+// ---------------------------------------------------------------- family
+
+const FAMILY_CACHE_KEY = 'kits-color-splash/family-cache';
+const SYNC_PENDING_KEY = 'kits-color-splash/sync-pending';
+let syncing = null;
+let syncAgain = false;
+
+function familyCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(FAMILY_CACHE_KEY) || 'null');
+    if (c && c.code === save.family?.code && Array.isArray(c.records)) return c;
+  } catch {
+    // ignore a damaged cache
+  }
+  return { code: save.family?.code, records: [], fetched: '' };
+}
+
+function myRecord() {
+  const key = todayKey();
+  return playerRecord(save, { name: save.family.name, backup: makeBackupCode(save), todayKey: key, now: new Date().toISOString(), streak: dailyStreak(save, key) });
+}
+
+/** Mark that the family should get this phone's latest progress, and try now. */
+function requestSync() {
+  if (!save.family) return;
+  try {
+    localStorage.setItem(SYNC_PENDING_KEY, '1');
+  } catch {
+    // storage full: we'll still try now
+  }
+  syncFamily();
+}
+
+/** Upload this phone's record, then fetch the family's. Quiet: never interrupts play. */
+async function syncFamily() {
+  if (!save.family || !cloudReady()) return { error: 'off' };
+  if (syncing) {
+    syncAgain = true;
+    return syncing;
+  }
+  syncing = (async () => {
+    const { code } = save.family;
+    const put = await putRecord(code, myRecord());
+    if (!put.error) {
+      try {
+        localStorage.removeItem(SYNC_PENDING_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    const list = await listFamily(code);
+    if (!list.error) {
+      try {
+        localStorage.setItem(FAMILY_CACHE_KEY, JSON.stringify({ code, records: list.records, fetched: new Date().toISOString() }));
+      } catch {
+        // ignore: the leaderboard just won't be cached
+      }
+    }
+    return put.error ? put : list;
+  })();
+  const result = await syncing;
+  syncing = null;
+  if (syncAgain) {
+    syncAgain = false;
+    return syncFamily();
+  }
+  return result;
+}
+
+function syncIfPending() {
+  let pending = false;
+  try {
+    pending = localStorage.getItem(SYNC_PENDING_KEY) === '1';
+  } catch {
+    // ignore
+  }
+  if (pending) syncFamily();
+}
+
+function agoText(iso) {
+  const t = Date.parse(iso);
+  if (!t) return '';
+  const min = Math.round((Date.now() - t) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  if (min < 60 * 24) return `${Math.round(min / 60)} h ago`;
+  return prettyDate(new Date(t).toISOString().slice(0, 10));
+}
+
+function familyModal() {
+  if (!cloudReady()) {
+    openModal(
+      h('h2', {}, 'Family leaderboard'),
+      h('p', {}, "Family sync isn't switched on yet. Once it is, you'll see everyone's level and daily results here."),
+      btns(h('button', { class: 'modal-btn coral', onclick: closeModal }, 'OK')),
+    );
+    return;
+  }
+  if (!save.family) joinModal();
+  else boardModal();
+}
+
+function joinModal() {
+  const name = h('input', { id: 'family-name', type: 'text', maxlength: '20', autocomplete: 'off', autocapitalize: 'words', placeholder: 'Your name (like Kit or Mom)' });
+  const code = h('input', { id: 'family-code', type: 'text', maxlength: '12', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'Family code' });
+  const msg = h('p', { class: 'small-note', id: 'family-msg' }, 'Your level and daily results show on the family leaderboard, and your progress is backed up automatically.');
+  const go = h('button', { class: 'modal-btn coral', id: 'family-join' }, 'Join');
+  go.addEventListener('click', async () => {
+    const n = cleanName(name.value);
+    const c = cleanCode(code.value);
+    if (!n) return void (msg.textContent = 'Pick a name with letters or numbers (up to 20).');
+    if (!c) return void (msg.textContent = 'Type the family code (letters and numbers).');
+    go.disabled = true;
+    go.textContent = 'Joining…';
+    const r = await listFamily(c);
+    go.disabled = false;
+    go.textContent = 'Join';
+    if (r.error) {
+      msg.textContent =
+        r.error === 'refused'
+          ? "That family code didn't work. Check it and try again."
+          : r.error === 'offline'
+            ? "No internet right now. Try again when you're online."
+            : 'Something went wrong. Try again in a minute.';
+      return;
+    }
+    const mine = r.records.find((x) => playerId(x.name) === playerId(n));
+    if (mine) welcomeBackModal(n, c, mine);
+    else joinAs(n, c);
+  });
+  openModal(h('h2', {}, 'Join your family'), name, code, msg, btns(go, h('button', { class: 'modal-btn', onclick: closeModal }, 'Not now')));
+}
+
+function joinAs(name, code, restored = null) {
+  if (restored) {
+    save = { ...restored, family: { name, code } };
+    sound.enabled = save.settings.sound;
+  } else {
+    save = { ...save, family: { name, code } };
+  }
+  persist();
+  renderHome();
+  requestSync();
+  boardModal({ refresh: false });
+}
+
+function welcomeBackModal(name, code, record) {
+  const restored = readBackupCode(record.backup);
+  if (restored.error) return joinAs(name, code);
+  const theirs = restored.save.level;
+  openModal(
+    h('h2', {}, `Welcome back, ${record.name}!`),
+    h('p', {}, `The family has you on Level ${theirs}. This phone is on Level ${save.level}. Which one do you want to keep?`),
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'family-use-cloud', onclick: () => joinAs(name, code, restored.save) }, `Use Level ${theirs} from the family`),
+      h('button', { class: 'modal-btn', id: 'family-keep-phone', onclick: () => joinAs(name, code) }, `Keep this phone's Level ${save.level}`),
+    ),
+  );
+}
+
+function boardModal({ refresh = true } = {}) {
+  const list = h('ol', { class: 'family-list', id: 'family-list' });
+  const status = h('p', { class: 'small-note', id: 'family-status' });
+  const draw = (cache, note) => {
+    const myId = playerId(save.family.name);
+    const records = cache.records.filter((r) => playerId(r.name) !== myId).concat([myRecord()]);
+    const rows = leaderboard(records, { todayKey: todayKey(), myId });
+    list.replaceChildren(
+      ...rows.map((r) =>
+        h(
+          'li',
+          { class: 'family-row' + (r.me ? ' me' : '') },
+          h('span', { class: 'fam-name' }, r.name + (r.me ? ' (you)' : '')),
+          h('span', { class: 'fam-level' }, `Level ${r.level}`),
+          h('span', { class: 'fam-daily' }, `Daily: ${todayText(r.today)}` + (r.streak >= 2 ? ` · 🔥${r.streak}` : '')),
+        ),
+      ),
+    );
+    status.textContent = note || (cache.fetched ? `Updated ${agoText(cache.fetched)}` : '');
+  };
+  const refreshBtn = h('button', { class: 'modal-btn teal', id: 'family-refresh' }, 'Refresh');
+  const doRefresh = async () => {
+    refreshBtn.disabled = true;
+    status.textContent = 'Updating…';
+    const r = await syncFamily();
+    refreshBtn.disabled = false;
+    if (!document.body.contains(list)) return;
+    const cache = familyCache();
+    if (r.error === 'offline') draw(cache, cache.fetched ? `No internet. Showing the update from ${agoText(cache.fetched)}.` : 'No internet. Your progress will be sent when you are back online.');
+    else if (r.error === 'refused') draw(cache, "The family code didn't work. Leave the family and join again with the right code.");
+    else if (r.error) draw(cache, "Couldn't reach the family. We'll try again later.");
+    else draw(cache);
+  };
+  refreshBtn.addEventListener('click', doRefresh);
+  const leave = h('button', { class: 'modal-btn', id: 'family-leave' }, 'Leave family on this phone');
+  leave.addEventListener('click', () => {
+    if (leave.dataset.confirm !== 'yes') {
+      leave.dataset.confirm = 'yes';
+      leave.textContent = 'Yes, leave (your progress stays)';
+      return;
+    }
+    save = { ...save, family: null };
+    persist();
+    closeModal();
+    toast('This phone left the family.');
+  });
+  openModal(
+    h('h2', {}, 'Family leaderboard'),
+    h('p', { class: 'small-note' }, `You're ${save.family.name} · family ${save.family.code}`),
+    list,
+    status,
+    btns(refreshBtn, h('button', { class: 'modal-btn coral', onclick: closeModal }, 'Close'), leave),
+  );
+  draw(familyCache());
+  if (refresh) doRefresh();
+  else if (syncing) syncing.then(() => document.body.contains(list) && draw(familyCache()));
+}
+
+window.addEventListener('online', syncIfPending);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncIfPending();
+});
 
 // ---------------------------------------------------------------- toast / banner
 
@@ -605,6 +914,7 @@ $('daily-btn').addEventListener('click', () => {
 });
 $('daily-share-btn').addEventListener('click', () => shareDaily(todayKey()));
 $('howto-btn').addEventListener('click', () => howToModal(false));
+$('family-btn').addEventListener('click', familyModal);
 $('settings-btn').addEventListener('click', settingsModal);
 $('home-btn').addEventListener('click', goHome);
 $('undo-btn').addEventListener('click', doUndo);
@@ -618,6 +928,7 @@ drawLogo($('logo-art'), PALETTE.map((p) => p.hex));
 renderHome();
 showScreen('home');
 askPersistent();
+if (save.family) syncFamily(); // quiet: shares the latest progress and fetches the family's
 
 if ('serviceWorker' in navigator && !params.has('nosw')) {
   const hadController = !!navigator.serviceWorker.controller;

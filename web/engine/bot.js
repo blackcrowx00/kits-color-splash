@@ -3,15 +3,15 @@
 // used to prove levels can be won, to tune level goals, and by the simulator.
 // Integer math only, so it plays identically in every browser.
 
-import { resolveBoard, top, topRun, bands, applyAction } from './engine.js';
+import { resolveBoard, top, topRun, bands, applyAction, iceOf, locksOf } from './engine.js';
 
 /** Score a board after a move. Higher is better. */
-export function scoreBoard(board, nbrs, cleared, threshold) {
+export function scoreBoard(board, nbrs, cleared, threshold, locks = null) {
   let score = cleared * 100;
   for (let i = 0; i < board.length; i++) {
     const s = board[i];
     if (!s.length) {
-      score += 30;
+      if (!locks || !locks[i]) score += 30; // a locked space isn't room yet
       continue;
     }
     const run = Math.min(topRun(s), threshold);
@@ -29,6 +29,8 @@ export function scoreBoard(board, nbrs, cleared, threshold) {
 /** Best { tray, cell } for this state, or null if no move exists. */
 export function chooseMove(state) {
   const t = state.rules.clearThreshold;
+  const ice = iceOf(state);
+  const locks = locksOf(state);
   let best = null;
   let bestScore = -Infinity;
   for (let slot = 0; slot < state.tray.length; slot++) {
@@ -42,11 +44,11 @@ export function chooseMove(state) {
     }
     if (dup) continue;
     for (let cell = 0; cell < state.board.length; cell++) {
-      if (state.board[cell].length) continue;
+      if (state.board[cell].length || locks[cell]) continue;
       const board = state.board.map((s) => s.slice());
       board[cell] = stack.slice();
-      const res = resolveBoard(board, state.nbrs, [cell], t, 20000, null);
-      const score = scoreBoard(board, state.nbrs, res.cleared, t);
+      const res = resolveBoard(board, state.nbrs, [cell], t, 20000, null, ice.slice());
+      const score = scoreBoard(board, state.nbrs, res.cleared, t, locks);
       if (score > bestScore) {
         bestScore = score;
         best = { tray: slot, cell };

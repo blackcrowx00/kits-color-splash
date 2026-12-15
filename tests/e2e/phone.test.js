@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, openPage, setSave } from './harness.js';
+import { setup, openPage, setSave, SEEN_TIPS } from './harness.js';
 import { LEVELS } from '../../web/data/levels.js';
 import { SHAPES } from '../../web/engine/shapes.js';
 
@@ -43,7 +43,7 @@ test('every board shape fits the smallest iPhone with cells at least 44px apart 
   for (const id of shapeIds) {
     const lvl = LEVELS.find((l) => l.shape.id === id);
     assert.ok(lvl, `no level uses ${id}`);
-    await setSave(page, { level: lvl.n, levelGame: null, seenTutorial: true });
+    await setSave(page, { level: lvl.n, levelGame: null, seenTutorial: true, seenTips: SEEN_TIPS });
     await page.click('#play-btn');
     const m = await page.evaluate(() => {
       const cells = [...document.querySelectorAll('#board .cell')].map((c) => {
