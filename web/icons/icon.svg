@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2FC0D8"/>
+      <stop offset="0.6" stop-color="#8FE6E4"/>
+      <stop offset="1" stop-color="#FFE9B0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="400" cy="112" r="62" fill="#FFE27A"/>
+  <path d="M0 430 q 32 -22 64 0 t 64 0 t 64 0 t 64 0 t 64 0 t 64 0 t 64 0 t 64 0 V 512 H 0 Z" fill="#FFF3CF" opacity="0.8"/>
+  <g id="stacks">
+    <!-- left stack: ocean/lagoon -->
+    <g transform="translate(166 352)">
+      <polygon points="0,-58 64,-29 64,9 0,38 -64,9 -64,-29" fill="#1F4FA8"/>
+      <polygon points="0,-58 64,-29 64,-1 0,28 -64,-1 -64,-29" fill="#2F6FE4"/>
+      <polygon points="0,-86 64,-57 64,-19 0,10 -64,-19 -64,-57" fill="#1F4FA8"/>
+      <polygon points="0,-86 64,-57 64,-29 0,0 -64,-29 -64,-57" fill="#2F6FE4"/>
+      <polygon points="0,-114 64,-85 64,-47 0,-18 -64,-47 -64,-85" fill="#0E9294"/>
+      <polygon points="0,-114 64,-85 64,-57 0,-28 -64,-57 -64,-85" fill="#16C7C9"/>
+    </g>
+    <!-- right stack: pineapple -->
+    <g transform="translate(346 352)">
+      <polygon points="0,-58 64,-29 64,9 0,38 -64,9 -64,-29" fill="#23803A"/>
+      <polygon points="0,-58 64,-29 64,-1 0,28 -64,-1 -64,-29" fill="#33B249"/>
+      <polygon points="0,-86 64,-57 64,-19 0,10 -64,-19 -64,-57" fill="#C99A12"/>
+      <polygon points="0,-86 64,-57 64,-29 0,0 -64,-29 -64,-57" fill="#FFC928"/>
+      <polygon points="0,-114 64,-85 64,-47 0,-18 -64,-47 -64,-85" fill="#C99A12"/>
+      <polygon points="0,-114 64,-85 64,-57 0,-28 -64,-57 -64,-85" fill="#FFC928"/>
+    </g>
+    <!-- front stack: hibiscus -->
+    <g transform="translate(256 420)">
+      <polygon points="0,-58 64,-29 64,9 0,38 -64,9 -64,-29" fill="#6A35A8"/>
+      <polygon points="0,-58 64,-29 64,-1 0,28 -64,-1 -64,-29" fill="#9550E0"/>
+      <polygon points="0,-86 64,-57 64,-19 0,10 -64,-19 -64,-57" fill="#B5203F"/>
+      <polygon points="0,-86 64,-57 64,-29 0,0 -64,-29 -64,-57" fill="#F2385A"/>
+      <polygon points="0,-114 64,-85 64,-47 0,-18 -64,-47 -64,-85" fill="#B5203F"/>
+      <polygon points="0,-114 64,-85 64,-57 0,-28 -64,-57 -64,-85" fill="#F2385A"/>
+      <polygon points="0,-142 64,-113 64,-75 0,-46 -64,-75 -64,-113" fill="#B5203F"/>
+      <polygon points="0,-142 64,-113 64,-85 0,-56 -64,-85 -64,-113" fill="#F2385A"/>
+    </g>
+  </g>
+  <g transform="translate(118 112)">
+    <ellipse cx="0" cy="-34" rx="26" ry="36" fill="#FF5A7A"/>
+    <ellipse cx="0" cy="-34" rx="26" ry="36" fill="#FF5A7A" transform="rotate(72)"/>
+    <ellipse cx="0" cy="-34" rx="26" ry="36" fill="#FF5A7A" transform="rotate(144)"/>
+    <ellipse cx="0" cy="-34" rx="26" ry="36" fill="#FF5A7A" transform="rotate(216)"/>
+    <ellipse cx="0" cy="-34" rx="26" ry="36" fill="#FF5A7A" transform="rotate(288)"/>
+    <circle r="15" fill="#FFC928"/>
+    <path d="M0 0 l 26 -40" stroke="#FFE27A" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

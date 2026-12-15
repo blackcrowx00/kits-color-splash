@@ -1,0 +1,22 @@
+{
+  "name": "kits-color-splash",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kit's Color Splash: a free, ad-free, offline tropical hex-stacking puzzle for the family.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test \"tests/unit/**/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/**/*.test.js\"",
+    "test:all": "npm test && npm run test:e2e",
+    "simulate": "node tools/simulate.js",
+    "levels": "node tools/build-levels.js",
+    "icons": "node tools/make-icons.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

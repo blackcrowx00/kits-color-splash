@@ -1,0 +1,87 @@
+# Kit's Color Splash: Rules
+
+Every rule has an ID. Each ID must appear in the name of at least one test
+(`tests/unit/rules-coverage.test.js` checks this). Numbers in `code` are
+settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
+
+## The board and the tray
+
+- **R1 Board and tray.** A level has a board of hexagon cells (its shape) and a
+  tray of `traySize` (3) offered stacks. A stack is a pile of colored tiles.
+- **R2 Placing.** On your turn you drag (or tap, then tap) one tray stack onto
+  an empty cell. You can't place on a cell that already has a stack, and you
+  can't move a stack once it's on the board.
+- **R3 Refill.** The tray refills with `traySize` new stacks only after all of
+  the current ones are placed.
+- **R4 Offered stacks.** Each offered stack has between `minH` and `maxH` tiles
+  in 1 to `maxSeg` color bands. Two bands next to each other in a stack are
+  never the same color. Only the level's `colors` colors appear.
+
+## Sliding and clearing
+
+- **R5 Matching tops slide.** After you place a stack, if a neighboring stack
+  has the same top color, the top tiles of that color slide together onto one
+  stack.
+- **R6 Which way tiles slide.** Among the stack that just changed and its
+  matching neighbors, tiles slide onto:
+  1. a stack that is **all one color**; if there's more than one, or none,
+  2. the stack with the **most tiles of that color on top**; if that's a tie,
+  3. the stack that just changed (the one you placed, during your move);
+  4. if still tied, the first neighbor going clockwise from the right.
+- **R7 Gathering.** When the stack that just changed is where tiles go, every
+  matching neighbor sends its top band to it at once.
+- **R8 Chain reactions.** Whenever a stack's top color changes (it gave tiles
+  away, received them, or cleared), it checks its neighbors again. Sliding
+  keeps going until no two neighboring stacks share a top color.
+- **R9 Clearing and combos.** When sliding stops, every stack with
+  `clearThreshold` (10) or more tiles of one color on top clears that band.
+  Those tiles count toward the goal. If clearing uncovers new top colors,
+  sliding and clearing run again; each extra round is a combo.
+
+## Winning and losing
+
+- **R10 Win.** You win as soon as the tiles cleared reach the level's goal.
+  This is checked after each move, before the lose check.
+- **R11 Lose.** If the board has no empty cell after a move (and the goal isn't
+  reached), the level is lost.
+- **R12 Undo.** You get `undoPerAttempt` (3) undos per attempt. Undo puts the
+  board, the tray, the score, and the upcoming stacks back exactly (undo can't
+  be used to re-roll the tray). Undo also works right after losing, but not
+  after winning.
+- **R13 Retry.** Every retry of a level deals a new run of stacks. Starting
+  stacks (R15) are the same every attempt.
+
+## Level design
+
+- **R14 Helpful offers.** With chance `helpPct` (percent), a new stack's top
+  color is one that is already showing on top of a board stack.
+- **R15 Starting stacks.** Some levels start with `startStacks` stacks on the
+  board. No starting stack matches a neighbor's top color or is ready to clear.
+- **R16 Tuned levels.** Levels 1-500 are tuned so the built-in bot wins about
+  the level's target share of attempts (tutorials: every attempt; normal
+  levels: easing from 95% down to 65% by level 150; every 10th level from 20 is
+  "tricky" (45%) and every 10th + 5 from 15 is "breezy" (92%)). After level
+  500, levels keep coming forever using tuned settings with new seeds.
+
+## Daily Splash
+
+- **R17 Daily puzzle.** There's one puzzle per calendar day, the same for
+  everyone. Each retry of the daily replays the same deal. The bot must be able
+  to win it. Difficulty follows the weekday (mellow Monday, spicy Sunday).
+- **R18 Sharing.** After a daily, the Share button makes a short text with the
+  daily number and date, the result (moves if won, tiles if not), which try it
+  was, the best combo (if 2 or more), and colored squares for the first stacks
+  cleared. On iPhone it opens the share sheet (Messages); otherwise it copies
+  the text.
+
+## Progress
+
+- **R19 Progress and backup.** Winning a level unlocks the next one. Progress,
+  stats, settings, daily results, and a game in progress are saved on the
+  phone. A backup code (copy and paste) restores progress on another phone or
+  after a reinstall. A damaged code is rejected and changes nothing.
+
+## Open items
+
+- Target win rates are measured with the bot, not people. Adjust after
+  play-testing (see `LEVEL_CURVE` in `web/engine/levels.js`).

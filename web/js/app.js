@@ -1,0 +1,645 @@
+// Kit's Color Splash: screens, input, and saving. The rules live in ../engine/.
+
+import { drawSky, drawLogo, el } from './art.js';
+import { BoardView, drawStack } from './boardview.js';
+import { Sound } from './sound.js';
+import { loadSave, writeSave, askPersistent, todayKey } from './storage.js';
+import { applyAction } from '../engine/engine.js';
+import { levelFor } from '../engine/catalog.js';
+import { dailyLevel, dailyNumber } from '../engine/daily.js';
+import { dailyShareText } from '../engine/share.js';
+import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame } from '../engine/progress.js';
+import { makeBackupCode, readBackupCode, dailyStreak } from '../engine/save.js';
+import { prettyDate } from '../engine/calendar.js';
+import { PALETTE } from '../engine/rules.js';
+import { VERSION } from '../version.js';
+
+const params = new URLSearchParams(location.search);
+const TEST = params.has('test');
+const FAST = params.has('fast');
+const TOUCH_LIFT = 64; // px the dragged stack floats above a finger
+
+const $ = (id) => document.getElementById(id);
+
+/** Small helper to build HTML elements. */
+function h(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'onclick') e.addEventListener('click', v);
+    else if (k === 'class') e.className = v;
+    else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+
+let save = loadSave();
+let game = null; // { kind: 'level' | 'daily', key, state }
+let busy = false;
+let selected = -1;
+let drag = null;
+const dailyCache = new Map();
+
+const sound = new Sound();
+sound.enabled = save.settings.sound;
+const view = new BoardView($('board'), { fast: FAST });
+view.sound = sound;
+view.onCombo = (n) => showBanner(`Combo ×${n}!`);
+
+function persist() {
+  writeSave(save);
+}
+
+function getDaily(key) {
+  if (!dailyCache.has(key)) dailyCache.set(key, dailyLevel(key));
+  return dailyCache.get(key);
+}
+
+// ---------------------------------------------------------------- home
+
+function showScreen(id) {
+  $('home').classList.toggle('hidden', id !== 'home');
+  $('game').classList.toggle('hidden', id !== 'game');
+}
+
+function renderHome() {
+  const lvl = levelFor(save.level);
+  $('play-title').textContent = `Play Level ${save.level}`;
+  $('play-sub').textContent = save.levelGame && save.levelGame.moves > 0 ? `${lvl.name} · keep going` : lvl.name;
+
+  const key = todayKey();
+  const entry = save.daily[key];
+  $('daily-title').textContent = `Daily Splash #${dailyNumber(key)}`;
+  const streak = dailyStreak(save, key);
+  $('daily-sub').textContent = prettyDate(key) + (streak >= 2 ? ` · 🔥 ${streak} days` : '');
+  const go = $('daily-go');
+  go.classList.remove('done');
+  const inProgress = save.dailyGame && save.dailyGame.key === key && save.dailyGame.state.status === 'playing' && save.dailyGame.state.moves > 0;
+  if (entry && entry.won) {
+    go.textContent = 'Done ✓';
+    go.classList.add('done');
+  } else if (inProgress) {
+    go.textContent = 'Resume';
+  } else if (entry && entry.tries) {
+    go.textContent = 'Try again';
+  } else {
+    go.textContent = 'Play';
+  }
+  $('daily-share-btn').classList.toggle('hidden', !(entry && entry.last));
+  const st = save.stats;
+  $('home-stats').textContent = `Levels cleared: ${st.levelsWon} · Tiles splashed: ${st.tilesCleared.toLocaleString()}`;
+}
+
+function goHome() {
+  closeModal();
+  cancelDrag();
+  game = null;
+  selected = -1;
+  renderHome();
+  showScreen('home');
+}
+
+// ---------------------------------------------------------------- game
+
+function startGame(kind, key, state) {
+  game = { kind, key, state };
+  selected = -1;
+  view.symbols = save.settings.symbols;
+  view.setLevel(state);
+  view.render(state.board);
+  renderTray();
+  renderHud();
+  showScreen('game');
+  closeModal();
+  if (state.status === 'lost') loseModal();
+  else if (state.status === 'won' && kind === 'daily') dailyDoneModal();
+  else if (!save.seenTutorial) howToModal(true);
+}
+
+function playLevel() {
+  const r = beginLevel(save, levelFor);
+  save = r.save;
+  persist();
+  startGame('level', null, r.state);
+}
+
+function playDaily({ fresh = false } = {}) {
+  const key = todayKey();
+  const entry = save.daily[key];
+  const sameDay = save.dailyGame && save.dailyGame.key === key;
+  if (!fresh && entry && entry.won && (!sameDay || save.dailyGame.state.status !== 'playing')) {
+    dailyDoneModal(key);
+    return;
+  }
+  const r = beginDaily(save, key, getDaily, { fresh });
+  save = r.save;
+  persist();
+  startGame('daily', key, r.state);
+}
+
+function renderHud() {
+  const s = game.state;
+  $('level-title').textContent = game.kind === 'level' ? `Level ${s.levelN}` : `Daily Splash #${dailyNumber(game.key)}`;
+  $('level-sub').textContent = s.label;
+  const shown = Math.min(s.cleared, s.goal);
+  $('goal-text').textContent = `${shown} / ${s.goal}`;
+  $('goal-fill').style.width = `${((100 * shown) / s.goal).toFixed(1)}%`;
+  $('moves-text').textContent = String(s.moves);
+  $('undo-count').textContent = String(s.undoLeft);
+  $('undo-btn').disabled = busy || s.undoLeft <= 0 || !s.history.length || s.status === 'won';
+  $('hint').classList.toggle('hidden', !(game.kind === 'level' && s.levelN === 1 && s.moves === 0));
+}
+
+function renderTray(tray = game.state.tray) {
+  const box = $('tray');
+  box.replaceChildren();
+  tray.forEach((stack, i) => {
+    const b = h('button', {
+      class: 'tray-slot' + (i === selected ? ' selected' : ''),
+      'data-slot': i,
+      'aria-label': stack ? `Stack ${i + 1}: ${describeStack(stack)}` : `Empty slot ${i + 1}`,
+      disabled: !stack,
+    });
+    if (stack) {
+      const svg = el('svg', { viewBox: '-12 -26 24 38', 'aria-hidden': 'true' });
+      drawStack(svg, stack, 0, 0, { symbols: save.settings.symbols });
+      b.appendChild(svg);
+      b.addEventListener('pointerdown', (e) => onSlotDown(e, i));
+    }
+    box.appendChild(b);
+  });
+}
+
+function describeStack(stack) {
+  const parts = [];
+  for (let i = stack.length - 1; i >= 0; ) {
+    let j = i;
+    while (j > 0 && stack[j - 1] === stack[i]) j--;
+    parts.push(`${i - j + 1} ${PALETTE[stack[i]].name}`);
+    i = j - 1;
+  }
+  return parts.join(', then ');
+}
+
+/** Update which tray stack looks selected without rebuilding the tray (a drag may be holding a button). */
+function markSelected() {
+  for (const b of $('tray').children) b.classList.toggle('selected', Number(b.dataset.slot) === selected);
+}
+
+function select(slot) {
+  selected = selected === slot ? -1 : slot;
+  markSelected();
+  view.setDropTargets(selected >= 0);
+  if (selected >= 0) sound.play('tap');
+}
+
+async function doPlace(slot, cell) {
+  if (busy || !game || game.state.status !== 'playing') return false;
+  const before = game.state;
+  const action = { type: 'place', tray: slot, cell };
+  const r = applyAction(before, action);
+  if (r.error) return false;
+  busy = true;
+  selected = -1;
+  view.clearPreview();
+  view.setDropTargets(false);
+  view.setHover(-1);
+  // Save first, so nothing is lost if the phone closes mid-animation.
+  commit(before, r.state, action);
+  game.state = r.state;
+  renderTray(before.tray.map((t, i) => (i === slot ? null : t)));
+  renderHud();
+  $('undo-btn').disabled = true;
+  try {
+    await view.play(r.events, before.board);
+  } finally {
+    view.render(r.state.board);
+    renderTray();
+    busy = false;
+    renderHud();
+  }
+  if (r.state.status === 'won') {
+    sound.play('win');
+    setTimeout(() => (game.kind === 'level' ? winModal(r.state) : dailyDoneModal()), FAST ? 0 : 450);
+  } else if (r.state.status === 'lost') {
+    sound.play('lose');
+    setTimeout(() => (game.kind === 'level' ? loseModal() : dailyDoneModal()), FAST ? 0 : 450);
+  }
+  return true;
+}
+
+function commit(before, after, action) {
+  if (game.kind === 'level') save = updateLevelGame(save, before, after, action);
+  else save = updateDailyGame(save, game.key, before, after, action);
+  persist();
+}
+
+function doUndo() {
+  if (busy || !game) return;
+  const before = game.state;
+  const r = applyAction(before, { type: 'undo' });
+  if (r.error) return;
+  commit(before, r.state, { type: 'undo' });
+  game.state = r.state;
+  closeModal();
+  selected = -1;
+  view.clearPreview();
+  view.render(r.state.board);
+  renderTray();
+  renderHud();
+  sound.play('tap');
+}
+
+// ---------------------------------------------------------------- input
+
+function onSlotDown(e, slot) {
+  sound.unlock();
+  if (busy || !game || game.state.status !== 'playing' || !game.state.tray[slot]) return;
+  e.preventDefault();
+  cancelDrag();
+  const target = e.currentTarget;
+  target.setPointerCapture?.(e.pointerId);
+  drag = { slot, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, cell: -1, target, lift: e.pointerType === 'mouse' ? 0 : TOUCH_LIFT };
+  target.addEventListener('pointermove', onDragMove);
+  target.addEventListener('pointerup', onDragUp);
+  target.addEventListener('pointercancel', onDragCancel);
+}
+
+function onDragMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+  if (!drag.moved) {
+    drag.moved = true;
+    selected = -1;
+    markSelected();
+    drag.target.classList.add('dragging');
+    view.setDropTargets(true);
+    showGhost(game.state.tray[drag.slot]);
+  }
+  const y = e.clientY - drag.lift;
+  moveGhost(e.clientX, y);
+  const cell = view.cellAt(e.clientX, y);
+  const ok = cell >= 0 && !game.state.board[cell].length ? cell : -1;
+  if (ok !== drag.cell) {
+    drag.cell = ok;
+    view.setHover(ok);
+    if (ok >= 0) {
+      const r = applyAction(game.state, { type: 'place', tray: drag.slot, cell: ok });
+      view.showPreview(ok, game.state.tray[drag.slot], r.events || null);
+    } else {
+      view.clearPreview();
+    }
+  }
+}
+
+function onDragUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { slot, moved, cell } = drag;
+  cancelDrag();
+  if (!moved) select(slot);
+  else if (cell >= 0) doPlace(slot, cell);
+}
+
+function onDragCancel() {
+  cancelDrag();
+}
+
+function cancelDrag() {
+  if (drag) {
+    const t = drag.target;
+    t.removeEventListener('pointermove', onDragMove);
+    t.removeEventListener('pointerup', onDragUp);
+    t.removeEventListener('pointercancel', onDragCancel);
+    t.classList.remove('dragging');
+  }
+  drag = null;
+  $('ghost').classList.add('hidden');
+  if (game) {
+    view.clearPreview();
+    view.setHover(-1);
+    if (selected < 0) view.setDropTargets(false);
+  }
+}
+
+function showGhost(stack) {
+  const g = $('ghost');
+  g.replaceChildren();
+  const scale = view.pixelScale();
+  g.setAttribute('viewBox', '-14 -44 28 58');
+  g.style.width = `${28 * scale}px`;
+  g.style.height = `${58 * scale}px`;
+  g.dataset.scale = String(scale);
+  drawStack(g, stack, 0, 0, { symbols: save.settings.symbols });
+  g.classList.remove('hidden');
+}
+
+function moveGhost(x, y) {
+  const g = $('ghost');
+  const scale = Number(g.dataset.scale) || 1;
+  g.style.transform = `translate(${(x - 14 * scale).toFixed(1)}px, ${(y - 44 * scale).toFixed(1)}px)`;
+}
+
+$('board').addEventListener('click', (e) => {
+  sound.unlock();
+  if (busy || !game || selected < 0) return;
+  const cell = view.cellAt(e.clientX, e.clientY);
+  if (cell >= 0 && !game.state.board[cell].length) doPlace(selected, cell);
+});
+
+// ---------------------------------------------------------------- modals
+
+function openModal(...children) {
+  const m = $('modal');
+  m.replaceChildren(...children.filter(Boolean));
+  $('modal-backdrop').classList.remove('hidden');
+}
+
+function closeModal() {
+  $('modal-backdrop').classList.add('hidden');
+  $('modal').replaceChildren();
+}
+
+function btns(...list) {
+  return h('div', { class: 'modal-btns' }, ...list.filter(Boolean));
+}
+
+function winModal(state) {
+  openModal(
+    h('div', { class: 'emoji' }, '🌺'),
+    h('h2', {}, `Level ${state.levelN} complete!`),
+    h('p', {}, `You splashed ${state.cleared} tiles in ${state.moves} moves.`),
+    state.bestCombo >= 2 ? h('p', {}, `🔥 Best combo ×${state.bestCombo}`) : null,
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'next-btn', onclick: () => playLevel() }, `Play Level ${state.levelN + 1}`),
+      h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
+    ),
+  );
+}
+
+function undoButton() {
+  const s = game.state;
+  if (s.undoLeft <= 0 || !s.history.length) return null;
+  return h('button', { class: 'modal-btn teal', id: 'modal-undo-btn', onclick: doUndo }, `Undo last move (${s.undoLeft} left)`);
+}
+
+function loseModal() {
+  const s = game.state;
+  openModal(
+    h('div', { class: 'emoji' }, '🌊'),
+    h('h2', {}, "The board's full!"),
+    h('p', {}, `You splashed ${s.cleared} of ${s.goal} tiles.`),
+    btns(
+      undoButton(),
+      h('button', { class: 'modal-btn coral', id: 'retry-btn', onclick: () => {
+        const r = retryLevel(save, levelFor);
+        save = r.save;
+        persist();
+        startGame('level', null, r.state);
+      } }, 'Try again'),
+      h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
+    ),
+  );
+}
+
+function dailyDoneModal(keyIn) {
+  const key = keyIn || game.key;
+  const entry = save.daily[key];
+  const last = entry && entry.last;
+  if (!last) return;
+  const text = shareText(key);
+  const lost = game && game.kind === 'daily' && game.state.status === 'lost';
+  openModal(
+    h('div', { class: 'emoji' }, last.won ? '🎉' : '🌊'),
+    h('h2', {}, last.won ? `Daily #${dailyNumber(key)} done!` : 'So close!'),
+    h('p', {}, last.won ? `Splashed in ${last.moves} moves.` : `${last.cleared} of ${last.goal} tiles.`),
+    h('div', { class: 'share-preview', id: 'share-preview' }, text),
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'share-btn', onclick: () => shareDaily(key) }, 'Share with family'),
+      lost ? undoButton() : null,
+      h('button', { class: 'modal-btn teal', id: 'daily-again-btn', onclick: () => playDaily({ fresh: true }) }, last.won ? 'Play it again' : 'Try again'),
+      h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
+    ),
+  );
+}
+
+function shareUrl() {
+  return location.origin + location.pathname.replace(/index\.html$/, '');
+}
+
+function shareText(key) {
+  const last = save.daily[key].last;
+  return dailyShareText({
+    number: dailyNumber(key),
+    pretty: prettyDate(key),
+    won: last.won,
+    moves: last.moves,
+    cleared: last.cleared,
+    goal: last.goal,
+    tries: last.try,
+    bestCombo: last.bestCombo,
+    clearLog: last.clearLog,
+    url: shareUrl(),
+  });
+}
+
+async function shareDaily(key) {
+  const text = shareText(key);
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied! Paste it into Messages.');
+  } catch {
+    openModal(
+      h('h2', {}, 'Copy your result'),
+      h('p', { class: 'small-note' }, 'Press and hold the text, choose Select All, then Copy.'),
+      h('textarea', { readonly: true, id: 'share-fallback' }, text),
+      btns(h('button', { class: 'modal-btn', onclick: closeModal }, 'Done')),
+    );
+  }
+}
+
+function howToModal(first = false) {
+  const step = (n, text) => h('div', { class: 'howto-step' }, h('span', { class: 'num' }, n), h('p', {}, text));
+  openModal(
+    h('h2', {}, 'How to play'),
+    step('1', 'Drag a stack from the bottom onto any empty spot. (Or tap a stack, then tap a spot.)'),
+    step('2', 'When the top colors of two neighbors match, those tiles slide together.'),
+    step('3', 'Get 10 of one color on top and they splash away! Splash enough tiles to finish the level.'),
+    step('4', "If the board fills up, use Undo or try again. There's no timer — take your time."),
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'howto-ok', onclick: () => {
+        if (!save.seenTutorial) {
+          save.seenTutorial = true;
+          persist();
+        }
+        closeModal();
+      } }, first ? "Let's play!" : 'Got it'),
+    ),
+  );
+}
+
+function toggleRow(label, id, on, onChange) {
+  const t = h('button', { class: 'toggle', role: 'switch', id, 'aria-checked': on ? 'true' : 'false', 'aria-label': label });
+  t.addEventListener('click', () => {
+    const v = t.getAttribute('aria-checked') !== 'true';
+    t.setAttribute('aria-checked', v ? 'true' : 'false');
+    onChange(v);
+  });
+  return h('div', { class: 'setting-row' }, h('span', {}, label), t);
+}
+
+function settingsModal() {
+  openModal(
+    h('h2', {}, 'Settings'),
+    toggleRow('Sounds', 'sound-toggle', save.settings.sound, (v) => {
+      save.settings.sound = v;
+      sound.enabled = v;
+      if (v) sound.unlock();
+      persist();
+    }),
+    toggleRow('Color symbols', 'symbols-toggle', save.settings.symbols, (v) => {
+      save.settings.symbols = v;
+      view.symbols = v;
+      persist();
+    }),
+    h('p', { class: 'small-note' }, 'Symbols put a shape on each color, to tell similar colors apart.'),
+    btns(
+      h('button', { class: 'modal-btn teal', id: 'backup-btn', onclick: backupModal }, 'Back up my progress'),
+      h('button', { class: 'modal-btn', id: 'restore-btn', onclick: restoreModal }, 'Restore from a backup'),
+      h('button', { class: 'modal-btn coral', onclick: closeModal }, 'Done'),
+    ),
+    h('p', { class: 'version' }, `Version ${VERSION}`),
+  );
+}
+
+function backupModal() {
+  const code = makeBackupCode(save);
+  const ta = h('textarea', { readonly: true, id: 'backup-code' }, code);
+  openModal(
+    h('h2', {}, 'Your backup code'),
+    h('p', { class: 'small-note' }, 'Copy this code and keep it somewhere safe, like a note or a text to yourself. It saves your level, stats and settings.'),
+    ta,
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'copy-backup-btn', onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(code);
+          toast('Backup code copied!');
+        } catch {
+          ta.focus();
+          ta.select();
+          toast('Press and hold the code, then Copy.');
+        }
+      } }, 'Copy code'),
+      h('button', { class: 'modal-btn', onclick: settingsModal }, 'Back'),
+    ),
+  );
+}
+
+function restoreModal() {
+  const ta = h('textarea', { id: 'restore-code', placeholder: 'Paste your backup code here' });
+  ta.style.userSelect = 'text';
+  const msg = h('p', { class: 'small-note', id: 'restore-msg' }, 'This replaces the progress on this phone.');
+  const go = h('button', { class: 'modal-btn coral', id: 'restore-go' }, 'Restore');
+  go.addEventListener('click', () => {
+    const r = readBackupCode(ta.value);
+    if (r.error) {
+      msg.textContent = "That code didn't work. Make sure you copied all of it.";
+      return;
+    }
+    if (go.dataset.confirm !== 'yes') {
+      go.dataset.confirm = 'yes';
+      go.textContent = `Yes, restore Level ${r.save.level}`;
+      msg.textContent = `The backup is at Level ${r.save.level}. Tap again to restore it.`;
+      return;
+    }
+    save = r.save;
+    sound.enabled = save.settings.sound;
+    persist();
+    goHome();
+    toast(`Restored! You're on Level ${save.level}.`);
+  });
+  openModal(h('h2', {}, 'Restore progress'), msg, ta, btns(go, h('button', { class: 'modal-btn', onclick: settingsModal }, 'Back')));
+}
+
+// ---------------------------------------------------------------- toast / banner
+
+let toastTimer = 0;
+function toast(text, action) {
+  const t = $('toast');
+  t.replaceChildren(text);
+  if (action) {
+    const b = h('button', { onclick: action.run }, action.label);
+    t.append(b);
+  }
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), action ? 15000 : 2600);
+}
+
+function showBanner(text) {
+  if (FAST) return;
+  const b = $('banner');
+  b.textContent = text;
+  b.classList.add('hidden');
+  void b.offsetWidth; // restart the animation
+  b.classList.remove('hidden');
+  setTimeout(() => b.classList.add('hidden'), 950);
+}
+
+// ---------------------------------------------------------------- wiring
+
+$('play-btn').addEventListener('click', () => {
+  sound.unlock();
+  playLevel();
+});
+$('daily-btn').addEventListener('click', () => {
+  sound.unlock();
+  playDaily();
+});
+$('daily-share-btn').addEventListener('click', () => shareDaily(todayKey()));
+$('howto-btn').addEventListener('click', () => howToModal(false));
+$('settings-btn').addEventListener('click', settingsModal);
+$('home-btn').addEventListener('click', goHome);
+$('undo-btn').addEventListener('click', doUndo);
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !game) renderHome();
+});
+
+drawSky($('sky'));
+drawLogo($('logo-art'), PALETTE.map((p) => p.hex));
+renderHome();
+showScreen('home');
+askPersistent();
+
+if ('serviceWorker' in navigator && !params.has('nosw')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    toast('A new version is ready.', { label: 'Update', run: () => location.reload() });
+  });
+}
+
+if (TEST) {
+  window.__kcs = {
+    get state() {
+      return game ? game.state : null;
+    },
+    get save() {
+      return save;
+    },
+    get busy() {
+      return busy;
+    },
+    place: doPlace,
+    version: VERSION,
+  };
+}
