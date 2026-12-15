@@ -10,27 +10,31 @@ import { MAX_COLORS } from './rules.js';
 export const LEVEL_CURVE = Object.freeze({
   /** Levels at or below this many are tutorials: the bot must always win. */
   tutorialLevels: 3,
+  /** Tutorials are made easier until the bot clears goal x this on every tuning deal. */
+  tutorialMargin: 1.5,
   /** Colors in play: first level at which each count starts. */
   colorSteps: [
-    [1, 3],
-    [4, 4],
-    [12, 5],
-    [30, 6],
-    [60, 7],
-    [120, 8],
+    [1, 5],
+    [15, 6],
+    [45, 7],
+    [100, 8],
   ],
+  /** The tuner never goes below this many colors (family play-test: start at 5). */
+  minColors: 5,
   /** Most color bands in one offered stack. */
   bandSteps: [
-    [1, 1],
-    [6, 2],
-    [25, 3],
+    [1, 2],
+    [8, 3],
   ],
+  /** The tuner never goes below this many bands (family play-test: mixed stacks from level 1). */
+  minBands: 2,
+  /** Percent of offered stacks that are a single color; the rest have 2 or more bands. */
+  soloPct: 20,
   /** Tallest offered stack. */
   heightSteps: [
-    [1, 3],
-    [4, 4],
-    [10, 5],
-    [40, 6],
+    [1, 4],
+    [6, 5],
+    [25, 6],
   ],
   minHeight: 2,
   /** Chance (percent) an offered stack's top matches a color on the board. */
@@ -42,7 +46,9 @@ export const LEVEL_CURVE = Object.freeze({
   goalStart: 30,
   goalPerLevel: 1.4,
   goalMax: 210,
-  /** Bot win-rate targets (fraction of first 40 attempts the bot wins). */
+  /** Boards smaller than this many cells ask for proportionally fewer tiles (tutorials excepted). */
+  goalFullBoard: 25,
+  /** Bot win-rate targets (fraction of its first TUNE_ATTEMPTS attempts the bot wins). */
   targetEarly: 0.95,
   targetLate: 0.65,
   targetLateLevel: 150,
@@ -52,12 +58,19 @@ export const LEVEL_CURVE = Object.freeze({
   tolerance: 0.08,
   /** Shapes that unlock at each level, smallest first within a pool. */
   shapePools: [
-    [1, ['tide-pool', 'lagoon', 'starfish']],
-    [12, ['tide-pool', 'lagoon', 'starfish', 'turtle', 'seashell', 'twin-islands']],
-    [25, ['starfish', 'turtle', 'seashell', 'sunset', 'hibiscus', 'twin-islands', 'tide-pool']],
-    [45, ['sunset', 'hibiscus', 'coconut', 'atoll', 'pineapple', 'turtle', 'seashell', 'coral-reef']],
-    [80, ['hibiscus', 'coconut', 'atoll', 'pineapple', 'palm-grove', 'big-lagoon', 'coral-reef', 'sunset']],
+    [1, ['seashell', 'sunset', 'hibiscus', 'coconut', 'atoll']],
+    [12, ['turtle', 'seashell', 'sunset', 'hibiscus', 'coconut', 'atoll', 'pineapple']],
+    [25, ['starfish', 'seashell', 'sunset', 'hibiscus', 'coconut', 'atoll', 'pineapple', 'palm-grove']],
+    [45, ['sunset', 'hibiscus', 'coconut', 'atoll', 'pineapple', 'palm-grove', 'coral-reef']],
+    [80, ['hibiscus', 'coconut', 'atoll', 'pineapple', 'palm-grove', 'big-lagoon', 'coral-reef']],
   ],
+  /** Tricky levels from this level on are played on these small, cramped boards. */
+  trickyShapesFrom: 20,
+  trickyShapes: ['twin-islands', 'lagoon', 'tide-pool', 'turtle', 'seashell'],
+  /** Tutorial settings: chosen so the bot won 6,000 of 6,000 tutorial games with room to spare. */
+  tutorialShape: 'coconut',
+  tutorialMaxHeight: 5,
+  tutorialHelp: 60,
   /** Levels after this one can start with stacks already on the board. */
   startStacksFrom: 8,
 });
@@ -108,7 +121,9 @@ function shapeSize(id) {
 
 /** The pool of shapes for level n, smallest first. */
 export function shapePool(n) {
-  return step(LEVEL_CURVE.shapePools, n)
+  const c = LEVEL_CURVE;
+  const list = levelKind(n) === 'tricky' && n >= c.trickyShapesFrom ? c.trickyShapes : step(c.shapePools, n);
+  return list
     .slice()
     .sort((a, b) => shapeSize(a) - shapeSize(b) || (a < b ? -1 : 1));
 }
@@ -119,10 +134,11 @@ export function baseParams(n) {
   const seed = levelSeed(n);
   const pool = shapePool(n);
   const kind = levelKind(n);
-  const shapeIndex = kind === 'tutorial' ? pool.indexOf('tide-pool') : seed % pool.length;
+  const shapeIndex = kind === 'tutorial' ? pool.indexOf(c.tutorialShape) : seed % pool.length;
   const helpT = Math.min(1, (n - 1) / (c.helpEndLevel - 1));
   let goal = Math.min(c.goalMax, c.goalStart + (n - 1) * c.goalPerLevel);
   if (kind === 'tutorial') goal = c.tutorialGoals[n - 1];
+  const tutorial = kind === 'tutorial';
   if (kind === 'breezy') goal *= 0.85;
   return {
     n,
@@ -132,32 +148,38 @@ export function baseParams(n) {
     pool,
     colors: step(c.colorSteps, n),
     minH: c.minHeight,
-    maxH: step(c.heightSteps, n),
+    maxH: tutorial ? c.tutorialMaxHeight : step(c.heightSteps, n),
     maxSeg: step(c.bandSteps, n),
-    helpPct: Math.round(c.helpStart + (c.helpEnd - c.helpStart) * helpT),
+    soloPct: c.soloPct,
+    helpPct: tutorial ? c.tutorialHelp : Math.round(c.helpStart + (c.helpEnd - c.helpStart) * helpT),
     startStacks: n >= c.startStacksFrom && seed % 3 === 0 ? 2 + (seed % 4) : 0,
-    goal: Math.max(20, Math.round(goal / 5) * 5),
+    curveGoal: goal,
   };
+}
+
+/** The goal for parameters p: the curve's goal, scaled down on small boards. */
+export function withGoal(p) {
+  const c = LEVEL_CURVE;
+  const scale = p.kind === 'tutorial' ? 1 : Math.min(1, shapeSize(p.pool[p.shapeIndex]) / c.goalFullBoard);
+  return { ...p, goal: Math.max(20, Math.round((p.curveGoal * scale) / 5) * 5) };
 }
 
 /** Harder notches, applied in order (and cycled) for k > 0. */
 const HARDER = [
   (p) => ({ ...p, helpPct: Math.max(0, p.helpPct - 10) }),
   (p) => ({ ...p, startStacks: p.startStacks + 2 }),
-  (p) => ({ ...p, maxH: Math.min(7, p.maxH + 1) }),
+  (p) => ({ ...p, maxH: Math.max(p.minH + 1, p.maxH - 1) }), // shorter stacks clear slower
   (p) => ({ ...p, colors: Math.min(MAX_COLORS, p.colors + 1) }),
   (p) => ({ ...p, maxSeg: Math.min(3, p.maxSeg + 1) }),
-  (p) => ({ ...p, shapeIndex: Math.max(0, p.shapeIndex - 1) }),
 ];
 
 /** Easier notches, applied in order (and cycled) for k < 0. */
 const EASIER = [
   (p) => ({ ...p, helpPct: Math.min(70, p.helpPct + 15) }),
   (p) => ({ ...p, startStacks: Math.max(0, p.startStacks - 2) }),
-  (p) => ({ ...p, maxH: Math.max(p.minH + 1, p.maxH - 1) }),
-  (p) => ({ ...p, maxSeg: Math.max(1, p.maxSeg - 1) }),
-  (p) => ({ ...p, colors: Math.max(3, p.colors - 1) }),
-  (p) => ({ ...p, shapeIndex: Math.min(p.pool.length - 1, p.shapeIndex + 1) }),
+  (p) => ({ ...p, maxH: Math.min(7, p.maxH + 1) }), // taller stacks clear faster
+  (p) => ({ ...p, maxSeg: Math.max(LEVEL_CURVE.minBands, p.maxSeg - 1) }),
+  (p) => ({ ...p, colors: Math.max(LEVEL_CURVE.minColors, p.colors - 1) }),
 ];
 
 /** Parameters for level n moved k notches harder (k > 0) or easier (k < 0). */
@@ -165,7 +187,7 @@ export function notchedParams(n, k) {
   let p = baseParams(n);
   const list = k > 0 ? HARDER : EASIER;
   for (let i = 0; i < Math.abs(k); i++) p = list[i % list.length](p);
-  return p;
+  return withGoal(p);
 }
 
 /** Turn parameters into the level object the engine takes. */
@@ -181,6 +203,7 @@ export function toLevel(p, goal = p.goal) {
     minH: p.minH,
     maxH: p.maxH,
     maxSeg: p.maxSeg,
+    soloPct: p.soloPct,
     helpPct: p.helpPct,
     startStacks: p.startStacks,
     goal,

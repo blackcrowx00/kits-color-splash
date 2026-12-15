@@ -13,6 +13,15 @@
 - [x] GitHub Pages switched on; live at https://blackcrowx00.github.io/kits-color-splash/ (checked online and offline 2026-12-15)
 - [ ] Play-test on both iPhones
 
+## Play-test round 1 (version 1.1.0, 2026-12-15)
+
+- [x] Offered stacks hold 2-3 colors (4 in 5 stacks), from level 1
+- [x] Start at 5 colors, rising to 8 (average 5.8 at levels 1-50, 7.3+ after 100)
+- [x] Re-tuned all 500 levels (bigger early boards, small boards on tricky levels, tuning re-checked on fresh deals)
+- [x] Bigger stacks in the tray
+- [x] Tests: 87 unit tests, 21 browser tests, simulator (0 stuck games)
+- [ ] Play again on both iPhones: do the mixed stacks and colors feel right?
+
 ## Next: play-test feedback (do this before adding anything)
 
 - Is the difficulty right? Levels 1-30 should feel easy; 30-100 should start to make you think.

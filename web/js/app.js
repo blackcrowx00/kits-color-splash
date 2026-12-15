@@ -161,7 +161,7 @@ function renderTray(tray = game.state.tray) {
       disabled: !stack,
     });
     if (stack) {
-      const svg = el('svg', { viewBox: '-12 -26 24 38', 'aria-hidden': 'true' });
+      const svg = el('svg', { viewBox: '-11 -25 22 35', 'aria-hidden': 'true' });
       drawStack(svg, stack, 0, 0, { symbols: save.settings.symbols });
       b.appendChild(svg);
       b.addEventListener('pointerdown', (e) => onSlotDown(e, i));

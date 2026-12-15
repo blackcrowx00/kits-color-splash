@@ -36,7 +36,8 @@ the drag preview shows the result before you let go.
 There's no hidden "rigging" of the tray. Stacks come from a seeded random
 generator; a level's `helpPct` only ever makes offers more useful (an offered
 stack's top may match a color already on the board). Each of the 500 levels
-was tuned by a bot playing its first 40 attempts, so its difficulty is
+was tuned by a bot playing its first 40 attempts (160, plus a re-check on 160
+fresh deals, from version 1.1.0), so its difficulty is
 measured, not guessed (`npm run levels`). Holdout attempts (1000+) check that
 the tuning holds for attempts it never saw.
 
@@ -65,3 +66,36 @@ iPhone share sheet (Messages) and falls back to copying the text.
 Reviews of games in this genre describe losing thousands of levels of progress
 after a reinstall. A copy-and-paste backup code (with a checksum) restores
 progress, stats, settings and daily results without any server or account.
+
+## 2026-12-15: Play-test round 1 (version 1.1.0): mixed stacks, 5+ colors
+
+Family feedback after the first play: offered stacks should hold several
+colors, not one, and the game should start with 5-6 colors and add more as
+levels go up (like other games in the genre).
+
+- Offered stacks: `soloPct` 20, so 4 in 5 stacks hold 2 or more colors, from
+  level 1. Old saved games keep the 1.0 stack rule (no `soloPct` in their state).
+- Colors: 5 from level 1, 6 from 15, 7 from 45, 8 from 100. The tuner may never
+  go below `minColors` (5) colors or `minBands` (2) bands. Average tuned colors:
+  5.8 (levels 1-50), 6.8 (51-100), 7.3-7.4 after that.
+- Bigger boards early: 5 mixed colors on 19-cell boards was too tight.
+- Tutorials (levels 1-3) have fixed settings (Coconut board, stacks up to 5,
+  60% helpful offers) because the bot won 6,000 of 6,000 tutorial games there.
+  The tuner checks them on 1,000 deals with a 1.5x goal margin; a test checks
+  300 more deals.
+- With mixed stacks, taller stacks are easier (they clear sooner), so the
+  tuner's height step now points that way. The tuner no longer swaps a level's
+  board; boards smaller than 25 cells ask for proportionally fewer tiles
+  instead. This spreads the 14 boards across levels (before, two boards took
+  over 200 levels). Tricky levels from 20 use the small boards. Twin Islands
+  was redrawn from 15 to 22 cells, because 15 cells can't hold 5 mixed colors.
+- Tuning uses 160 deals per level, then re-checks its 4 best settings on 160
+  fresh deals, because picking the closest of many settings favored lucky
+  ones. Measured on 40 deals the tuner never saw (every 5th level): average
+  miss 0.067 against 0.078 for version 1.0, and 2 levels off by more than 0.25
+  against 6 before. The holdout test now uses 120 deals (40 deals swing about
+  +-0.08 on luck alone) and also requires an average miss under 0.10.
+- The tray draws stacks about 20% bigger so the lower colors show.
+
+Changing the curve changes every level and daily from this version on. A
+level or daily already in progress keeps its own deal.

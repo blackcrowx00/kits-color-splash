@@ -89,6 +89,36 @@ test('R4 offered stacks respect height, band count, color range, and never repea
   }
 });
 
+test('R4 with soloPct set, only about soloPct percent of offered stacks are one color; the rest have 2 to maxSeg bands', () => {
+  for (const soloPct of [0, 20, 100]) {
+    const gen = { colors: 5, minH: 2, maxH: 5, maxSeg: 3, helpPct: 0, soloPct };
+    const rng = new Rng(11);
+    const counts = [0, 0, 0, 0];
+    const N = 4000;
+    for (let i = 0; i < N; i++) {
+      const st = makeStack(rng, gen, null);
+      assert.ok(st.length >= gen.minH && st.length <= gen.maxH);
+      counts[bands(st)]++;
+    }
+    // A 2-tall stack can hold 2 bands, so a single band only comes from the soloPct roll.
+    const solo = counts[1] / N;
+    assert.ok(Math.abs(solo - soloPct / 100) < 0.03, `soloPct ${soloPct}: one-color share ${solo}`);
+    if (soloPct < 100) assert.ok(counts[2] > 0 && counts[3] > 0, `soloPct ${soloPct}: bands ${counts}`);
+  }
+});
+
+test('R4 a game started from a level with soloPct keeps using it for every refill', () => {
+  const lvl = testLevel({ colors: 5, maxSeg: 3, maxH: 5, soloPct: 0, seed: 3 });
+  let s = newGame(lvl);
+  assert.equal(s.gen.soloPct, 0);
+  for (let i = 0; i < 30 && s.status === 'playing'; i++) {
+    for (const st of s.tray) if (st) assert.ok(bands(st) >= 2, `one-color stack ${st}`);
+    const slot = s.tray.findIndex(Boolean);
+    const cell = s.board.findIndex((b) => b.length === 0);
+    s = applyAction(s, { type: 'place', tray: slot, cell }).state;
+  }
+});
+
 test('R4 every color appears in offered stacks', () => {
   const rng = new Rng(7);
   const seen = new Set();

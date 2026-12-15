@@ -14,8 +14,11 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
 - **R3 Refill.** The tray refills with `traySize` new stacks only after all of
   the current ones are placed.
 - **R4 Offered stacks.** Each offered stack has between `minH` and `maxH` tiles
-  in 1 to `maxSeg` color bands. Two bands next to each other in a stack are
-  never the same color. Only the level's `colors` colors appear.
+  in 1 to `maxSeg` color bands. Only `soloPct` (20) percent of offered stacks
+  are a single color; the rest have 2 or more bands. Two bands next to each
+  other in a stack are never the same color. Only the level's `colors` colors
+  appear. Every level has at least `minColors` (5) colors and allows at least
+  `minBands` (2) bands.
 
 ## Sliding and clearing
 
@@ -60,8 +63,10 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
 - **R16 Tuned levels.** Levels 1-500 are tuned so the built-in bot wins about
   the level's target share of attempts (tutorials: every attempt; normal
   levels: easing from 95% down to 65% by level 150; every 10th level from 20 is
-  "tricky" (45%) and every 10th + 5 from 15 is "breezy" (92%)). After level
-  500, levels keep coming forever using tuned settings with new seeds.
+  "tricky" (45%) and every 10th + 5 from 15 is "breezy" (92%)). Tricky levels
+  from level 20 are played on small boards. Boards smaller than `goalFullBoard`
+  (25) cells ask for proportionally fewer tiles. After level 500, levels keep
+  coming forever using tuned settings with new seeds.
 
 ## Daily Splash
 

@@ -33,10 +33,18 @@ export function bands(stack) {
   return b;
 }
 
-/** Make one random stack. `gen` = { colors, minH, maxH, maxSeg, helpPct }. */
+/**
+ * Make one random stack. `gen` = { colors, minH, maxH, maxSeg, helpPct, soloPct? }.
+ * With soloPct set, that percent of stacks are one color and the rest have
+ * 2..maxSeg bands. Without it (games saved by version 1.0), the band count is
+ * 1..maxSeg, evenly.
+ */
 export function makeStack(rng, gen, board) {
   const h = rng.range(gen.minH, gen.maxH);
-  const segs = rng.range(1, Math.min(gen.maxSeg, h));
+  const most = Math.min(gen.maxSeg, h);
+  let segs;
+  if (gen.soloPct === undefined) segs = rng.range(1, most);
+  else segs = most < 2 || rng.chance(gen.soloPct) ? 1 : rng.range(2, most);
   const sizes = new Array(segs).fill(1);
   for (let extra = h - segs; extra > 0; extra--) sizes[rng.int(segs)]++;
 
@@ -88,6 +96,7 @@ export function newGame(level, options = {}) {
     maxSeg: level.maxSeg,
     helpPct: level.helpPct || 0,
   };
+  if (level.soloPct !== undefined) gen.soloPct = level.soloPct;
   const board = cells.map(() => []);
 
   // Starting stacks depend only on the level, so every attempt starts the same.

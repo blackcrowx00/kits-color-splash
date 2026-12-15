@@ -25,10 +25,6 @@ function union(...lists) {
   return [...seen.values()];
 }
 
-function shift(cells, dq) {
-  return cells.map(([q, r]) => [q + dq, r]);
-}
-
 function arms(length) {
   const out = [];
   for (const [dq, dr] of DIRECTIONS) for (let k = 2; k <= length; k++) out.push([dq * k, dr * k]);
@@ -81,6 +77,14 @@ const PINEAPPLE = [
   '  x x x  ',
 ];
 
+const TWIN_ISLANDS = [
+  'x x     x x',
+  ' x x   x x ',
+  'x x x x x x',
+  ' x x   x x ',
+  'x x     x x',
+];
+
 const PALM_GROVE = [
   'x x x x x x ',
   ' x x x x x x',
@@ -93,10 +97,10 @@ const PALM_GROVE = [
 
 /** Fixed shapes, roughly from smallest to largest. */
 export const SHAPES = {
-  'twin-islands': { name: 'Twin Islands', cells: union(shift(hexagon(1), -2), shift(hexagon(1), 2), [[0, 0]]) },
   lagoon: { name: 'Lagoon', cells: without(hexagon(2), [[0, 0]]) },
   'tide-pool': { name: 'Tide Pool', cells: hexagon(2) },
   starfish: { name: 'Starfish', cells: union(hexagon(1), arms(3)) },
+  'twin-islands': { name: 'Twin Islands', cells: parseShape(TWIN_ISLANDS) },
   turtle: { name: 'Sea Turtle', cells: parseShape(TURTLE) },
   seashell: { name: 'Seashell', cells: triangleUp(6) },
   sunset: { name: 'Sunset', cells: hexagon(3).filter(([, r]) => r <= 0) },

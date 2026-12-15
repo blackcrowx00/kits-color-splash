@@ -382,13 +382,13 @@ button:focus-visible {
   padding: 8px 6px 4px;
   background: rgba(255, 255, 255, 0.55);
   border-radius: 26px;
-  min-height: 108px;
+  min-height: 128px;
   touch-action: none;
 }
 .tray-slot {
   flex: 1;
   max-width: 112px;
-  height: 100px;
+  height: 120px;
   border-radius: 20px;
   background: transparent;
   touch-action: none;
