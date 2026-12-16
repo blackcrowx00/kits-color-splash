@@ -31,7 +31,7 @@
 - [x] Family code: cloud backup and family leaderboard (Firestore, no accounts, works offline)
 - [x] Re-tuned all 500 levels with obstacles
 - [x] Tests: 109 unit tests, 31 browser tests, simulator (4,620 games, 0 stuck); on unseen deals levels miss their target by 0.067 on average
-- [ ] Firebase project set up and its Project ID in `web/cloud-config.js` (steps: docs/FAMILY-SETUP.md)
+- [x] Firebase project set up and its Project ID in `web/cloud-config.js` (done in 1.3.1)
 - [ ] Both phones join the family; play through again from Level 1
 
 ## Scores and replays (version 1.3.0, 2026-12-16)
@@ -41,7 +41,7 @@
 - [x] Family comparison on the win screen, the replay screen and each level's details
 - [x] Family bests (🏆) on the leaderboard and in Levels
 - [x] Tests: 117 unit tests, 36 browser tests, simulator (0 stuck games)
-- [ ] Firebase set up with the 1.3 rules (docs/firestore.rules) and the Project ID in `web/cloud-config.js`
+- [x] Firebase set up with the 1.3 rules; Project ID in `web/cloud-config.js` (1.3.1, 2026-12-16). Checked live: the family code reads, writes and deletes; a wrong code and unknown fields are refused; the game joined, uploaded and listed the family with no errors.
 
 ## Next: themes (version 1.4, agreed 2026-12-16)
 

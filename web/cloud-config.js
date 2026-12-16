@@ -2,6 +2,6 @@
 // family sync off. These values are not secret: the family code (typed on each
 // phone and checked by the cloud rules) is what keeps the family's data private.
 export const CLOUD = Object.freeze({
-  projectId: '',
+  projectId: 'kits-color-splash',
   apiKey: '',
 });
