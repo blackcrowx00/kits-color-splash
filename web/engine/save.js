@@ -26,6 +26,10 @@ export function defaultSave() {
     seenTips: { frozen: false, locks: false },
     /** This phone's family membership { name, code }, or null. Not in backup codes. */
     family: null,
+    /** Level scores (R22): { [level]: [best moves or null, tries to first win, replays] }. */
+    levelStats: {},
+    /** A replay in progress (R23), or null. Not in backup codes. */
+    replayGame: null,
   };
 }
 
@@ -67,6 +71,16 @@ function cleanDailyEntry(e) {
 }
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+const LEVEL_KEY = /^[1-9]\d*$/;
+
+/** A level score [best, tries, replays], or null if it isn't a valid one. */
+export function cleanLevelStat(e) {
+  if (!Array.isArray(e) || e.length !== 3) return null;
+  const [best, tries, replays] = e;
+  if (!(best === null || (isInt(best) && best >= 1))) return null;
+  if (!isInt(tries) || tries < 0 || !isInt(replays) || replays < 0) return null;
+  return [best, tries, replays];
+}
 
 /** Take anything (old save, damaged save, null) and return a valid save. */
 export function normalizeSave(raw) {
@@ -97,6 +111,14 @@ export function normalizeSave(raw) {
   if (isObj(raw.seenTips)) {
     for (const k of Object.keys(out.seenTips)) out.seenTips[k] = raw.seenTips[k] === true;
   }
+  if (isObj(raw.levelStats)) {
+    for (const k of Object.keys(raw.levelStats)) {
+      const e = LEVEL_KEY.test(k) ? cleanLevelStat(raw.levelStats[k]) : null;
+      if (e) out.levelStats[k] = e;
+    }
+  }
+  const rg = raw.replayGame;
+  if (validGameState(rg) && rg.mode === 'replay' && rg.attempt === 0 && rg.levelN < out.level) out.replayGame = rg;
   const lg = raw.levelGame;
   if (validGameState(lg) && lg.mode === 'level' && lg.levelN === out.level) out.levelGame = lg;
   const dg = raw.dailyGame;
@@ -133,10 +155,10 @@ function fromBase64Url(s) {
   return new TextDecoder().decode(bytes);
 }
 
-/** A copy-and-paste code holding progress, stats, settings and daily results (not games in progress). */
+/** A copy-and-paste code holding progress, stats, level scores, settings and daily results (not games in progress). */
 export function makeBackupCode(save) {
   const s = normalizeSave(save);
-  const payload = { ...s, levelGame: null, dailyGame: null, family: null };
+  const payload = { ...s, levelGame: null, dailyGame: null, replayGame: null, family: null };
   const json = JSON.stringify(payload);
   const body = toBase64Url(json);
   const check = hashString(json).toString(36);

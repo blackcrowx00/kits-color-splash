@@ -23,7 +23,9 @@ export async function setup() {
 }
 
 export const CLOUD_API = 'https://firestore.googleapis.com/v1/projects/';
+// Matches docs/firestore.rules: these fields, plus an optional 'levels' (R22 scores, from version 1.3).
 const FIELDS = ['name', 'level', 'summary', 'backup', 'updated', 'v'];
+const OPTIONAL = ['levels'];
 
 /**
  * A stand-in for the family's Firestore database, holding records in memory.
@@ -66,7 +68,9 @@ export class FakeCloud {
       const ok =
         parts[3].length >= 1 &&
         parts[3].length <= 40 &&
-        JSON.stringify(keys) === JSON.stringify([...FIELDS].sort()) &&
+        JSON.stringify(keys.filter((k) => !OPTIONAL.includes(k))) === JSON.stringify([...FIELDS].sort()) &&
+        keys.every((k) => FIELDS.includes(k) || OPTIONAL.includes(k)) &&
+        (fields.levels === undefined || str('levels', 20000)) &&
         str('name', 20) &&
         fields.name.stringValue.length >= 1 &&
         int('level') &&

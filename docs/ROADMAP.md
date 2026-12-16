@@ -34,6 +34,23 @@
 - [ ] Firebase project set up and its Project ID in `web/cloud-config.js` (steps: docs/FAMILY-SETUP.md)
 - [ ] Both phones join the family; play through again from Level 1
 
+## Scores and replays (version 1.3.0, 2026-12-16)
+
+- [x] Level scores (R22): fewest moves on the shared first-try board, tries, replays
+- [x] Levels screen: every won level in groups of 50, replay any of them (R23)
+- [x] Family comparison on the win screen, the replay screen and each level's details
+- [x] Family bests (🏆) on the leaderboard and in Levels
+- [x] Tests: 117 unit tests, 36 browser tests, simulator (0 stuck games)
+- [ ] Firebase set up with the 1.3 rules (docs/firestore.rules) and the Project ID in `web/cloud-config.js`
+
+## Next: themes (version 1.4, agreed 2026-12-16)
+
+- A new look every 50 levels: Tropical, Arctic, Space, Retro arcade, Japanese
+  garden, Chinese lantern festival, European old town, Wild West, City
+  skyline, and a 10th of Claude's choice; then they repeat.
+- Same tile colors in every theme; background, board look and level names change.
+- A short celebration on reaching each new theme. Screenshots of every theme before release.
+
 ## Next: play-test feedback (do this before adding anything)
 
 - Is the difficulty right? Levels 1-30 should feel easy; 30-100 should start to make you think.
@@ -47,4 +64,3 @@
 - Hidden stacks (only the top color shows until uncovered).
 - Free helpers earned by winning: a hammer (remove one stack) and a shuffle (new offers).
 - Screenshots or videos of other games' levels from the family, to compare mechanics.
-- Level select / replay old levels.

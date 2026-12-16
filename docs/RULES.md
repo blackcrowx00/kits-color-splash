@@ -82,6 +82,22 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
   win and lose checks. A locked space doesn't count as free room: if every open
   space is full, the level is lost even if locked spaces remain.
 
+## Scores and replays
+
+- **R22 Level scores.** When you win a level the game keeps, for that level:
+  the **tries** it took the first time; your **best**, the fewest moves in a
+  win on the level's first-try deal (every player's first try of a level is
+  the same deal, R13, so these compare fairly); and how many times you've
+  **replayed** it. A first win on a later try has a try count but no best
+  until you win a replay. Fewer moves is better. In the family, the fewest
+  moves on a level is the **family best** (ties share it); a family best only
+  counts when at least two family members have a best on that level.
+- **R23 Replays.** Any level below your current level can be replayed from
+  the Levels list. A replay always deals the level's first-try deal, and
+  trying a replay again deals it again. Each replay try counts as a replay.
+  Replays never change your current level or the level game you have in
+  progress. Undo works as usual (R12).
+
 ## Daily Splash
 
 - **R17 Daily puzzle.** There's one puzzle per calendar day, the same for

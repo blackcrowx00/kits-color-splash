@@ -149,3 +149,27 @@ types a display name and a shared family code.
   the Firestore API once. A test checks no other file has any URL. With no
   project ID in `web/cloud-config.js`, nothing is ever requested.
 - Setup steps: `docs/FAMILY-SETUP.md`.
+
+## 2026-12-16: Version 1.3.0: level scores and replays
+
+The family wants to compare how they did on each level (fewer moves is
+better), to replay finished levels, and to see who struggled.
+
+- **Scores compare the same board.** Every player's first try of a level is
+  the same deal (R13), so a level's **best** is the fewest moves in a win on
+  that first-try deal. A first win on a later try records its **tries** but no
+  best until a replay is won. **Replays** always deal the first-try board, so
+  anyone can chase a family member's score on the identical board.
+- **Struggling shows:** tries to the first win and the number of replays are
+  shown next to every score (the family asked for this on purpose).
+- **Family best:** fewest moves on a level, ties shared; it only counts on
+  levels where at least two people have a best, so being furthest ahead
+  doesn't win trophies by default. The leaderboard shows each player's count.
+- Replays never change the current level or the level game in progress; the
+  replay in progress is kept separately and is not in backup codes. Scores are
+  in backup codes, and Start over clears them (a fresh play-through).
+- Scores travel in a new optional `levels` field of the family record
+  (compact text, at most 20,000 characters; the lowest levels are dropped first
+  past that, about 1,500 levels). It's optional in the Firestore rules so
+  version 1.2 phones keep syncing.
+- Levels from before 1.3 show as won with no score; replaying sets one.

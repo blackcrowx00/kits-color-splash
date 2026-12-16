@@ -82,6 +82,10 @@ Your progress is kept.
   to tell similar colors apart.
 - **Undo**: the curved arrow at the top right. Three per try, and it works
   even right after the board fills up.
-- **Start over from Level 1**: in Settings, tap it twice. Settings, daily
-  results and the family stay.
+- **Levels**: every level you've won. Tap one to see your score and the
+  family's, then **Replay** it. Replays use the first-try board, the same one
+  everyone gets, so fewer moves wins fair and square. Replays never change
+  your current level.
+- **Start over from Level 1**: in Settings, tap it twice. Your scores reset;
+  settings, daily results and the family stay.
 - **Frozen stacks and locked spaces**: tap one for a reminder of how it works.

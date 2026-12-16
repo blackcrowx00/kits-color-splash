@@ -8,9 +8,9 @@ import { applyAction, iceOf, locksOf } from '../engine/engine.js';
 import { levelFor } from '../engine/catalog.js';
 import { dailyLevel, dailyNumber } from '../engine/daily.js';
 import { dailyShareText } from '../engine/share.js';
-import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame, startOver } from '../engine/progress.js';
+import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame, startOver, beginReplay, updateReplayGame, levelStat } from '../engine/progress.js';
 import { makeBackupCode, readBackupCode, dailyStreak } from '../engine/save.js';
-import { cleanName, cleanCode, playerId, playerRecord, leaderboard, todayText } from '../engine/family.js';
+import { cleanName, cleanCode, playerId, playerRecord, leaderboard, todayText, levelScores } from '../engine/family.js';
 import { cloudReady, listFamily, putRecord } from './cloud.js';
 import { prettyDate } from '../engine/calendar.js';
 import { PALETTE } from '../engine/rules.js';
@@ -36,7 +36,7 @@ function h(tag, attrs = {}, ...children) {
 }
 
 let save = loadSave();
-let game = null; // { kind: 'level' | 'daily', key, state }
+let game = null; // { kind: 'level' | 'daily' | 'replay', key, state }
 let busy = false;
 let selected = -1;
 let drag = null;
@@ -189,7 +189,7 @@ function playDaily({ fresh = false } = {}) {
 
 function renderHud() {
   const s = game.state;
-  $('level-title').textContent = game.kind === 'level' ? `Level ${s.levelN}` : `Daily Splash #${dailyNumber(game.key)}`;
+  $('level-title').textContent = game.kind === 'level' ? `Level ${s.levelN}` : game.kind === 'replay' ? `Replay · Level ${s.levelN}` : `Daily Splash #${dailyNumber(game.key)}`;
   $('level-sub').textContent = s.label;
   const shown = Math.min(s.cleared, s.goal);
   $('goal-text').textContent = `${shown} / ${s.goal}`;
@@ -250,6 +250,7 @@ async function doPlace(slot, cell) {
   const r = applyAction(before, action);
   if (r.error) return false;
   busy = true;
+  const bestBefore = game.kind === 'daily' ? null : (levelStat(save, before.levelN)?.best ?? null);
   selected = -1;
   view.clearPreview();
   view.setDropTargets(false);
@@ -271,16 +272,18 @@ async function doPlace(slot, cell) {
   if (r.state.status !== 'playing') requestSync();
   if (r.state.status === 'won') {
     sound.play('win');
-    setTimeout(() => (game.kind === 'level' ? winModal(r.state) : dailyDoneModal()), FAST ? 0 : 450);
+    const kind = game.kind;
+    setTimeout(() => (kind === 'level' ? winModal(r.state) : kind === 'replay' ? replayWinModal(r.state, bestBefore) : dailyDoneModal()), FAST ? 0 : 450);
   } else if (r.state.status === 'lost') {
     sound.play('lose');
-    setTimeout(() => (game.kind === 'level' ? loseModal() : dailyDoneModal()), FAST ? 0 : 450);
+    setTimeout(() => (game.kind === 'daily' ? dailyDoneModal() : loseModal()), FAST ? 0 : 450);
   }
   return true;
 }
 
 function commit(before, after, action) {
   if (game.kind === 'level') save = updateLevelGame(save, before, after, action);
+  else if (game.kind === 'replay') save = updateReplayGame(save, before, after, action);
   else save = updateDailyGame(save, game.key, before, after, action);
   persist();
 }
@@ -426,11 +429,16 @@ function btns(...list) {
 }
 
 function winModal(state) {
+  const firstTry = !state.attempt;
   openModal(
     h('div', { class: 'emoji' }, '🌺'),
     h('h2', {}, `Level ${state.levelN} complete!`),
     h('p', {}, `You splashed ${state.cleared} tiles in ${state.moves} moves.`),
     state.bestCombo >= 2 ? h('p', {}, `🔥 Best combo ×${state.bestCombo}`) : null,
+    firstTry
+      ? h('p', { class: 'small-note', id: 'score-note' }, `⭐ Your score: ${state.moves} moves on the first-try board.`)
+      : h('p', { class: 'small-note', id: 'score-note' }, `Won on try ${state.attempt + 1}! Replay it from Levels to set a score on the first-try board.`),
+    scoreList(state.levelN),
     btns(
       h('button', { class: 'modal-btn coral', id: 'next-btn', onclick: () => playLevel() }, `Play Level ${state.levelN + 1}`),
       h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
@@ -453,6 +461,7 @@ function loseModal() {
     btns(
       undoButton(),
       h('button', { class: 'modal-btn coral', id: 'retry-btn', onclick: () => {
+        if (game.kind === 'replay') return playReplay(s.levelN, { fresh: true });
         const r = retryLevel(save, levelFor);
         save = r.save;
         persist();
@@ -654,6 +663,157 @@ function restoreModal() {
   openModal(h('h2', {}, 'Restore progress'), msg, ta, btns(go, h('button', { class: 'modal-btn', onclick: settingsModal }, 'Back')));
 }
 
+// ---------------------------------------------------------------- levels and replays (R22, R23)
+
+const LEVEL_GROUP = 50;
+
+function playReplay(n, { fresh = false } = {}) {
+  const r = beginReplay(save, n, levelFor, { fresh });
+  if (r.error) return;
+  save = r.save;
+  persist();
+  startGame('replay', null, r.state);
+}
+
+/** Everyone's records for comparing scores: the family's cached ones plus this phone's own, fresh. */
+function familyRecords() {
+  if (!save.family) return [];
+  const myId = playerId(save.family.name);
+  return familyCache()
+    .records.filter((r) => playerId(r.name) !== myId)
+    .concat([myRecord()]);
+}
+
+/** One line of a player's score on a level, e.g. "won on try 3 · replayed 2×". */
+function scoreDetail(r) {
+  const bits = [];
+  if (r.tries > 0) bits.push(r.tries === 1 ? 'won on try 1' : `won on try ${r.tries}`);
+  if (r.replays > 0) bits.push(`replayed ${r.replays}×`);
+  return bits.join(' · ');
+}
+
+/** The family's scores on level n (only when in a family and someone else has played it). Refreshes after a sync. */
+function scoreList(n) {
+  if (!save.family) return null;
+  const list = h('ol', { class: 'score-list', id: 'score-list' });
+  const draw = () => {
+    const rows = levelScores(familyRecords(), n, { myId: playerId(save.family.name) });
+    list.classList.toggle('hidden', rows.length < 2);
+    list.replaceChildren(
+      h('li', { class: 'score-head' }, 'Family on this board'),
+      ...rows.map((r) =>
+        h(
+          'li',
+          { class: 'score-row' + (r.me ? ' me' : '') },
+          h('span', { class: 'sc-name' }, (r.top ? '🏆 ' : '') + r.name + (r.me ? ' (you)' : '')),
+          h('span', { class: 'sc-best' }, r.best === null ? 'no score' : `${r.best} moves`),
+          h('span', { class: 'sc-detail' }, scoreDetail(r)),
+        ),
+      ),
+    );
+  };
+  draw();
+  if (syncing) syncing.then(() => document.body.contains(list) && draw());
+  return list;
+}
+
+function replayWinModal(state, bestBefore) {
+  const m = state.moves;
+  const note =
+    bestBefore === null ? '⭐ Your first score on this board!' : m < bestBefore ? `⭐ New best! (was ${bestBefore} moves)` : m === bestBefore ? 'You tied your best.' : `Your best is still ${bestBefore} moves.`;
+  openModal(
+    h('div', { class: 'emoji' }, '🏝️'),
+    h('h2', {}, 'Replay complete!'),
+    h('p', {}, `Level ${state.levelN} in ${m} moves.`),
+    h('p', { class: 'small-note', id: 'score-note' }, note),
+    scoreList(state.levelN),
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'replay-again-btn', onclick: () => playReplay(state.levelN, { fresh: true }) }, 'Replay again'),
+      h('button', { class: 'modal-btn teal', id: 'levels-back-btn', onclick: () => levelsModal(groupOf(state.levelN)) }, 'Levels'),
+      h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
+    ),
+  );
+}
+
+const groupOf = (n) => Math.floor((n - 1) / LEVEL_GROUP);
+
+/** Levels this phone holds the family best on (R22: only levels with 2+ bests). */
+function myFamilyBests() {
+  const out = new Set();
+  if (!save.family) return out;
+  const records = familyRecords();
+  const myId = playerId(save.family.name);
+  for (const k of Object.keys(save.levelStats)) {
+    const rows = levelScores(records, Number(k), { myId });
+    if (rows.filter((r) => r.best !== null).length >= 2 && rows.some((r) => r.me && r.top)) out.add(Number(k));
+  }
+  return out;
+}
+
+function levelsModal(groupIn) {
+  const won = save.level - 1;
+  if (won < 1) {
+    openModal(
+      h('h2', {}, 'Levels'),
+      h('p', {}, 'Win Level 1 and it shows up here, ready to replay.'),
+      btns(h('button', { class: 'modal-btn coral', onclick: closeModal }, 'OK')),
+    );
+    return;
+  }
+  const groups = groupOf(won) + 1;
+  const group = Math.min(groups - 1, Math.max(0, groupIn ?? groups - 1));
+  const tops = myFamilyBests();
+  const from = group * LEVEL_GROUP + 1;
+  const to = Math.min(won, from + LEVEL_GROUP - 1);
+  const grid = h('div', { class: 'level-grid', id: 'level-grid' });
+  for (let n = from; n <= to; n++) {
+    const st = levelStat(save, n);
+    grid.append(
+      h(
+        'button',
+        { class: 'lvl-btn' + (tops.has(n) ? ' top' : ''), 'data-level': n, 'aria-label': `Level ${n}` + (st && st.best !== null ? `, best ${st.best} moves` : ''), onclick: () => levelDetailModal(n) },
+        h('span', { class: 'lvl-n' }, String(n)),
+        h('span', { class: 'lvl-best' }, tops.has(n) ? `🏆${st.best}` : st && st.best !== null ? `${st.best}` : '–'),
+      ),
+    );
+  }
+  const tabs =
+    groups > 1
+      ? h(
+          'div',
+          { class: 'group-tabs' },
+          ...Array.from({ length: groups }, (_, g) =>
+            h('button', { class: 'group-btn' + (g === group ? ' on' : ''), 'data-group': g, onclick: () => levelsModal(g) }, `${g * LEVEL_GROUP + 1}–${(g + 1) * LEVEL_GROUP}`),
+          ),
+        )
+      : null;
+  openModal(
+    h('h2', {}, 'Levels'),
+    h('p', { class: 'small-note' }, 'Tap a level to replay it. The number under it is your fewest moves on its first-try board, the same board everyone gets.'),
+    tabs,
+    grid,
+    btns(h('button', { class: 'modal-btn coral', onclick: closeModal }, 'Close')),
+  );
+}
+
+function levelDetailModal(n) {
+  const st = levelStat(save, n) || { best: null, tries: 0, replays: 0 };
+  const lvl = levelFor(n);
+  const resuming = save.replayGame && save.replayGame.levelN === n && save.replayGame.moves > 0;
+  const detail = scoreDetail(st);
+  openModal(
+    h('h2', {}, `Level ${n}`),
+    h('p', { class: 'small-note' }, lvl.name),
+    h('p', { id: 'my-score' }, st.best === null ? 'No score yet: win a replay to set one.' : `Your best: ${st.best} moves`),
+    detail ? h('p', { class: 'small-note', id: 'my-detail' }, detail[0].toUpperCase() + detail.slice(1)) : null,
+    scoreList(n),
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'replay-btn', onclick: () => playReplay(n) }, resuming ? 'Resume replay' : 'Replay'),
+      h('button', { class: 'modal-btn teal', id: 'levels-back-btn', onclick: () => levelsModal(groupOf(n)) }, 'Back to levels'),
+    ),
+  );
+}
+
 // ---------------------------------------------------------------- family
 
 const FAMILY_CACHE_KEY = 'kits-color-splash/family-cache';
@@ -828,7 +988,7 @@ function boardModal({ refresh = true } = {}) {
           { class: 'family-row' + (r.me ? ' me' : '') },
           h('span', { class: 'fam-name' }, r.name + (r.me ? ' (you)' : '')),
           h('span', { class: 'fam-level' }, `Level ${r.level}`),
-          h('span', { class: 'fam-daily' }, `Daily: ${todayText(r.today)}` + (r.streak >= 2 ? ` · 🔥${r.streak}` : '')),
+          h('span', { class: 'fam-daily' }, `Daily: ${todayText(r.today)}` + (r.streak >= 2 ? ` · 🔥${r.streak}` : '') + (r.bests > 0 ? ` · 🏆${r.bests}` : '')),
         ),
       ),
     );
@@ -864,6 +1024,7 @@ function boardModal({ refresh = true } = {}) {
     h('h2', {}, 'Family leaderboard'),
     h('p', { class: 'small-note' }, `You're ${save.family.name} · family ${save.family.code}`),
     list,
+    h('p', { class: 'small-note' }, '🏆 = levels where you have the fewest moves in the family (see Levels).'),
     status,
     btns(refreshBtn, h('button', { class: 'modal-btn coral', onclick: closeModal }, 'Close'), leave),
   );
@@ -914,6 +1075,7 @@ $('daily-btn').addEventListener('click', () => {
 });
 $('daily-share-btn').addEventListener('click', () => shareDaily(todayKey()));
 $('howto-btn').addEventListener('click', () => howToModal(false));
+$('levels-btn').addEventListener('click', () => levelsModal());
 $('family-btn').addEventListener('click', familyModal);
 $('settings-btn').addEventListener('click', settingsModal);
 $('home-btn').addEventListener('click', goHome);
