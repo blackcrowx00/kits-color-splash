@@ -3,7 +3,7 @@
 import { drawLogo, el } from './art.js';
 import { applyTheme, drawThemeSky, themeGradient } from './themes.js';
 import { themeFor, themeRange } from '../engine/themes.js';
-import { BoardView, drawStack, drawIce, drawLock } from './boardview.js';
+import { BoardView, drawStack, drawIce, drawLock, setPalette } from './boardview.js';
 import { Sound } from './sound.js';
 import { loadSave, writeSave, askPersistent, todayKey } from './storage.js';
 import { applyAction, iceOf, locksOf } from '../engine/engine.js';
@@ -15,7 +15,7 @@ import { makeBackupCode, readBackupCode, dailyStreak } from '../engine/save.js';
 import { cleanName, cleanCode, playerId, playerRecord, leaderboard, todayText, levelScores } from '../engine/family.js';
 import { cloudReady, listFamily, putRecord } from './cloud.js';
 import { prettyDate } from '../engine/calendar.js';
-import { PALETTE } from '../engine/rules.js';
+import { PALETTE, paletteFor } from '../engine/rules.js';
 import { VERSION } from '../version.js';
 
 const params = new URLSearchParams(location.search);
@@ -68,6 +68,7 @@ function showScreen(id) {
 
 function renderHome() {
   applyTheme(themeFor(save.level).id, $('sky'));
+  applyColors();
   const lvl = levelFor(save.level);
   $('play-title').textContent = `Play Level ${save.level}`;
   $('play-sub').textContent = save.levelGame && save.levelGame.moves > 0 ? `${lvl.name} · keep going` : lvl.name;
@@ -111,7 +112,7 @@ function startGame(kind, key, state) {
   // R24: a level (or replay) shows its own world; the daily shows yours.
   applyTheme(themeFor(kind === 'daily' ? save.level : state.levelN).id, $('sky'));
   selected = -1;
-  view.symbols = save.settings.symbols;
+  applyColors();
   view.setLevel(state);
   view.render(state.board, iceOf(state), locksOf(state));
   renderTray();
@@ -217,7 +218,7 @@ function renderTray(tray = game.state.tray) {
     });
     if (stack) {
       const svg = el('svg', { viewBox: '-11 -25 22 35', 'aria-hidden': 'true' });
-      drawStack(svg, stack, 0, 0, { symbols: save.settings.symbols });
+      drawStack(svg, stack, 0, 0, { symbols: symbolsOn() });
       b.appendChild(svg);
       b.addEventListener('pointerdown', (e) => onSlotDown(e, i));
     }
@@ -230,7 +231,7 @@ function describeStack(stack) {
   for (let i = stack.length - 1; i >= 0; ) {
     let j = i;
     while (j > 0 && stack[j - 1] === stack[i]) j--;
-    parts.push(`${i - j + 1} ${PALETTE[stack[i]].name}`);
+    parts.push(`${i - j + 1} ${paletteFor(save.settings)[stack[i]].name}`);
     i = j - 1;
   }
   return parts.join(', then ');
@@ -388,7 +389,7 @@ function showGhost(stack) {
   g.style.width = `${28 * scale}px`;
   g.style.height = `${58 * scale}px`;
   g.dataset.scale = String(scale);
-  drawStack(g, stack, 0, 0, { symbols: save.settings.symbols });
+  drawStack(g, stack, 0, 0, { symbols: symbolsOn() });
   g.classList.remove('hidden');
 }
 
@@ -592,7 +593,25 @@ function toggleRow(label, id, on, onChange) {
   return h('div', { class: 'setting-row' }, h('span', {}, label), t);
 }
 
+/** Color symbols show when switched on, and always in color-blind mode (R25). */
+function symbolsOn() {
+  return save.settings.symbols || save.settings.colorblind;
+}
+
+/** Draw tiles in the colors the settings ask for (R25). */
+function applyColors() {
+  setPalette(paletteFor(save.settings));
+  view.symbols = symbolsOn();
+}
+
 function settingsModal() {
+  const symbolsRow = toggleRow('Color symbols', 'symbols-toggle', symbolsOn(), (v) => {
+    save.settings.symbols = v;
+    applyColors();
+    persist();
+  });
+  const symbolsToggle = symbolsRow.querySelector('.toggle');
+  symbolsToggle.disabled = save.settings.colorblind;
   openModal(
     h('h2', {}, 'Settings'),
     toggleRow('Sounds', 'sound-toggle', save.settings.sound, (v) => {
@@ -601,11 +620,15 @@ function settingsModal() {
       if (v) sound.unlock();
       persist();
     }),
-    toggleRow('Color symbols', 'symbols-toggle', save.settings.symbols, (v) => {
-      save.settings.symbols = v;
-      view.symbols = v;
+    toggleRow('Color-blind mode', 'colorblind-toggle', save.settings.colorblind, (v) => {
+      save.settings.colorblind = v;
+      applyColors();
+      symbolsToggle.disabled = v;
+      symbolsToggle.setAttribute('aria-checked', symbolsOn() ? 'true' : 'false');
       persist();
     }),
+    h('p', { class: 'small-note' }, 'Uses colors that stay different with red-green and blue-yellow color blindness, and always shows the symbols.'),
+    symbolsRow,
     h('p', { class: 'small-note' }, 'Symbols put a shape on each color, to tell similar colors apart.'),
     btns(
       h('button', { class: 'modal-btn teal', id: 'backup-btn', onclick: backupModal }, 'Back up my progress'),

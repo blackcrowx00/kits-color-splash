@@ -5,6 +5,12 @@ import { hexToPixel } from '../engine/hex.js';
 import { topRun } from '../engine/engine.js';
 import { PALETTE } from '../engine/rules.js';
 
+/** The tile colors being drawn (R25: the color-blind set when that mode is on). */
+let palette = PALETTE;
+export function setPalette(p) {
+  palette = p;
+}
+
 export const S = 10; // hex radius in board units
 const TILE = 2.4; // tile thickness
 const FACE = S * 0.9; // tile face radius
@@ -70,7 +76,7 @@ export function drawStack(parent, stack, x, y, { symbols = false, label = true }
   const g = el('g', {}, parent);
   const step = tileStep(stack.length);
   stack.forEach((c, k) => {
-    const color = PALETTE[c].hex;
+    const color = palette[c].hex;
     const ty = y - k * step;
     el('polygon', { points: sidePoints(x, ty, FACE, step + 0.6), fill: shade(color, -0.32), stroke: shade(color, -0.5), 'stroke-width': 0.35 }, g);
     el('polygon', { points: hexPoints(x, ty, FACE), fill: color, stroke: shade(color, 0.3), 'stroke-width': 0.7 }, g);
@@ -306,7 +312,7 @@ export class BoardView {
         display[e.cell] = st.slice(0, st.length - e.count);
         this.render(display);
         this.sound?.play('clear', e.wave);
-        this.burst(top.x, top.y, PALETTE[e.color].hex, e.count);
+        this.burst(top.x, top.y, palette[e.color].hex, e.count);
         await this.wait(260);
       } else if (e.type === 'thaw') {
         this.ice[e.cell] = e.left;

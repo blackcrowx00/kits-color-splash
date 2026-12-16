@@ -59,6 +59,15 @@
 - Open question for the family: a theme picker in Settings (play in a favorite
   world)? For now the world always follows the level.
 
+## Color-blind mode (version 1.5.0, 2026-12-16)
+
+- [x] Settings switch (R25): eight tile colors tuned from the Okabe-Ito palette
+  so every pair stays apart with red-blind, green-blind and blue-blind vision;
+  color symbols always show while it's on.
+- [x] Only the look changes: same tiles, levels, scores and share squares. Saved,
+  in backup codes and the family backup; Start over keeps it.
+- [x] Tests: 125 unit tests, 41 browser tests, simulator (0 stuck games)
+
 ## Next: play-test feedback (do this before adding anything)
 
 - Is the difficulty right? Levels 1-30 should feel easy; 30-100 should start to make you think.

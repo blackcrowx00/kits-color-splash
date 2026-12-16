@@ -19,7 +19,7 @@ export function defaultSave() {
     levelGame: null,
     dailyGame: null,
     stats: { levelsWon: 0, games: 0, tilesCleared: 0, bestCombo: 0 },
-    settings: { sound: true, symbols: false },
+    settings: { sound: true, symbols: false, colorblind: false },
     daily: {},
     seenTutorial: false,
     /** Obstacle intros already shown (R20 frozen, R21 locks). */

@@ -78,6 +78,10 @@ Your progress is kept.
 ## Settings worth knowing
 
 - **Sounds**: on or off. The game stays silent when the phone's silent switch is on.
+- **Color-blind mode**: swaps the tile colors for a set that stays easy to
+  tell apart with red-green or blue-yellow color blindness, and always shows
+  the color symbols. It only changes how tiles look on your phone; levels,
+  scores and shared daily results are the same for everyone.
 - **Color symbols**: puts a small shape on each color (circle, square, triangle…)
   to tell similar colors apart.
 - **Undo**: the curved arrow at the top right. Three per try, and it works

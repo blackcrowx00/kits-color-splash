@@ -109,6 +109,16 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
   colors (and color symbols) never change between worlds. Winning the last
   level of a world shows a "welcome to the next world" card.
 
+## Accessibility
+
+- **R25 Color-blind mode.** A Settings switch (off by default) swaps the eight
+  tile colors for a set picked to stay different with red-blind, green-blind
+  and blue-blind color vision (based on the Okabe–Ito palette), and always
+  shows the color symbols while it's on. Only how tiles look changes: the
+  colors are the same tiles underneath, so levels, the daily, scores and the
+  shared result squares are the same for everyone. The setting is saved, and
+  it's kept in backup codes and the family backup.
+
 ## Daily Splash
 
 - **R17 Daily puzzle.** There's one puzzle per calendar day, the same for

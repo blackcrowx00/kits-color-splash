@@ -200,3 +200,31 @@ looks unlike the other nine).
 - `color-mix()` isn't used because iOS 15 Safari lacks it; the title outline's
   translucent color is computed in JavaScript.
 - No theme picker yet; asked the family whether they want one.
+
+## 2026-12-16: Version 1.5.0: color-blind mode
+
+The family asked for a color-blind mode in Settings.
+
+- **Measured, not guessed.** Each palette is checked with the Machado et al.
+  (2009) simulation of red-blind (protanopia), green-blind (deuteranopia) and
+  blue-blind (tritanopia) vision, using the CIELAB distance between the two
+  closest colors. With the usual colors, red and green are only about 6 apart
+  for green-blind vision (nearly the same color). The color-blind set keeps
+  every pair at least 23 apart for all three, and for normal vision.
+- **How the set was picked:** started from the Okabe-Ito palette, designed
+  for color blindness, with its black swapped for an indigo (black tiles
+  looked like holes). Then each color was nudged to push the closest pairs
+  apart while staying near its starting color, bright (CIELAB chroma 35 or
+  more) and not too dark. Each color keeps its hue family (red stays
+  red-orange, blue stays blue and so on), so the share squares still roughly
+  match.
+- **Symbols always on in the mode:** shape is the surest cue. The closest
+  pairs are still near the 23 limit: for green-blind vision lemon/amber,
+  deep blue/indigo and vermilion/amber; for red-blind vision vermilion/jade
+  and sky/rose. They differ mostly in lightness, so the symbols do the rest. The symbols switch shows on and can't be turned off while the mode
+  is on; turning the mode off goes back to the player's own symbols choice.
+- **Only the look changes:** same tile ids, so levels, the daily, scores and
+  the family comparison are unaffected, and shared results use the usual
+  emoji squares. One switch for all types, rather than a menu per type: the
+  one set works for all three, and it's simpler for the family.
+- The title logo keeps the usual colors (it's decoration, not play).

@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, openPage, setSave } from './harness.js';
+import { setup, openPage, setSave, waitIdle } from './harness.js';
+import { PALETTE, COLORBLIND_PALETTE } from '../../web/engine/rules.js';
 
 let env;
 before(async () => {
@@ -26,6 +27,52 @@ test('settings: sound and color-symbol switches stick after reload; symbols draw
   await page.click('#howto-ok');
   // Tray stacks show a symbol path when symbols are on.
   assert.ok((await page.locator('.tray-slot svg path').count()) >= 3);
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test('R25 color-blind mode: switches the tile colors, always shows symbols, and sticks after reload', async () => {
+  const { page, problems, context } = await openPage(env);
+  const fills = () => page.$$eval('.tray-slot svg polygon[fill]', (els) => els.map((e) => e.getAttribute('fill').toUpperCase()));
+  const usual = new Set(PALETTE.map((p) => p.hex));
+  const cb = new Set(COLORBLIND_PALETTE.map((p) => p.hex));
+  await page.click('#settings-btn');
+  assert.equal(await page.getAttribute('#colorblind-toggle', 'aria-checked'), 'false');
+  assert.equal(await page.getAttribute('#symbols-toggle', 'aria-checked'), 'false');
+  await page.click('#colorblind-toggle');
+  assert.equal(await page.getAttribute('#colorblind-toggle', 'aria-checked'), 'true');
+  assert.equal(await page.getAttribute('#symbols-toggle', 'aria-checked'), 'true', 'symbols show as on');
+  assert.equal(await page.isDisabled('#symbols-toggle'), true, 'and can\'t be turned off while the mode is on');
+  await page.reload();
+  await page.click('#settings-btn');
+  assert.equal(await page.getAttribute('#colorblind-toggle', 'aria-checked'), 'true');
+  await page.click('#modal .modal-btn.coral');
+  await page.click('#play-btn');
+  await page.click('#howto-ok');
+  const tops = (await fills()).filter((f) => cb.has(f));
+  assert.ok(tops.length >= 3, 'tray tiles use the color-blind colors');
+  assert.equal((await fills()).filter((f) => usual.has(f)).length, 0, 'no usual colors left');
+  assert.ok((await page.locator('.tray-slot svg path').count()) >= 3, 'symbols on the tray stacks');
+  const label = await page.getAttribute('.tray-slot >> nth=0', 'aria-label');
+  assert.ok(COLORBLIND_PALETTE.some((p) => label.includes(p.name)), `spoken names match the colors: ${label}`);
+  // Placed stacks on the board use the same colors.
+  const m = await page.evaluate(async () => (await import('./engine/bot.js')).chooseMove(window.__kcs.state));
+  await page.evaluate(([a, b]) => window.__kcs.place(a, b), [m.tray, m.cell]);
+  await waitIdle(page);
+  const board = await page.$$eval('#board polygon[fill]', (els) => els.map((e) => e.getAttribute('fill').toUpperCase()));
+  assert.ok(board.some((f) => cb.has(f)) && !board.some((f) => usual.has(f)));
+
+  // Off again: back to the usual colors and the player's own symbols choice (off).
+  await page.click('#home-btn');
+  await page.click('#settings-btn');
+  await page.click('#colorblind-toggle');
+  assert.equal(await page.getAttribute('#symbols-toggle', 'aria-checked'), 'false');
+  assert.equal(await page.isDisabled('#symbols-toggle'), false);
+  await page.click('#modal .modal-btn.coral');
+  await page.click('#play-btn');
+  assert.ok((await fills()).some((f) => usual.has(f)));
+  assert.equal((await fills()).filter((f) => cb.has(f)).length, 0);
+  assert.equal(await page.locator('.tray-slot svg path').count(), 0, 'no symbols');
   assert.deepEqual(problems, []);
   await context.close();
 });

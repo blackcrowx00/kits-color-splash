@@ -6,7 +6,7 @@ on top splash away. 500 tuned levels (then endless), a Daily Splash to share in
 the family chat, a new world every 50 levels (island, Arctic, space, retro
 arcade and more), frozen stacks and locked spaces, replays of won levels with move scores, an optional family
 leaderboard with cloud backup ([docs/FAMILY-SETUP.md](docs/FAMILY-SETUP.md)), three undos per
-try, and no timers, ads, purchases, lives or tracking.
+try, a color-blind mode, and no timers, ads, purchases, lives or tracking.
 
 **Play:** https://blackcrowx00.github.io/kits-color-splash/ (after GitHub Pages
 is switched on, see below). Phone setup steps: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.md).

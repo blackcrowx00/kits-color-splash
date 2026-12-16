@@ -1,2 +1,2 @@
 // Bump this with every release. sw.js must use the same value (a test checks).
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';

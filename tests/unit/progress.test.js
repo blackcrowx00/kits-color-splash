@@ -109,7 +109,7 @@ test('R19 start over: back to level 1 with fresh stats and intros, keeping setti
     level: 49,
     attempt: 3,
     stats: { levelsWon: 48, games: 70, tilesCleared: 5000, bestCombo: 4 },
-    settings: { sound: false, symbols: true },
+    settings: { sound: false, symbols: true, colorblind: true },
     daily: { '2026-12-15': { tries: 1, won: true, last: { won: true, moves: 20, cleared: 90, goal: 90, try: 1 } } },
     seenTutorial: true,
     seenTips: { frozen: true, locks: true },
@@ -124,7 +124,7 @@ test('R19 start over: back to level 1 with fresh stats and intros, keeping setti
   assert.deepEqual(o.stats, defaultSave().stats);
   assert.equal(o.seenTutorial, false);
   assert.deepEqual(o.seenTips, defaultSave().seenTips);
-  assert.deepEqual(o.settings, { sound: false, symbols: true });
+  assert.deepEqual(o.settings, { sound: false, symbols: true, colorblind: true });
   assert.deepEqual(o.daily, s.daily);
   assert.deepEqual(o.family, { name: 'Kit', code: 'ABCD' });
   assert.equal(r.level, 49, 'the input save is not changed');
