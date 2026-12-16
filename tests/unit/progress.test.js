@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSave, normalizeSave } from '../../web/engine/save.js';
-import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame, startOver } from '../../web/engine/progress.js';
+import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame, startOver, beginReplay, updateReplayGame, tryAgain } from '../../web/engine/progress.js';
 import { levelFor } from '../../web/engine/catalog.js';
 import { dailyLevel } from '../../web/engine/daily.js';
 import { applyAction, emptyCells } from '../../web/engine/engine.js';
@@ -128,4 +128,73 @@ test('R19 start over: back to level 1 with fresh stats and intros, keeping setti
   assert.deepEqual(o.daily, s.daily);
   assert.deepEqual(o.family, { name: 'Kit', code: 'ABCD' });
   assert.equal(r.level, 49, 'the input save is not changed');
+});
+
+/** Make a few bot moves in a game, keeping the save up to date. */
+function playSome(save, state, update, n = 3) {
+  let s = save;
+  let g = state;
+  for (let i = 0; i < n && g.status === 'playing'; i++) {
+    const action = { type: 'place', ...chooseMove(g) };
+    const next = applyAction(g, action).state;
+    s = update(s, g, next, action);
+    g = next;
+  }
+  return { save: s, state: g };
+}
+
+test('R26 try again mid-level: gives up the game and deals the next attempt, counting a try', () => {
+  let s = normalizeSave({ level: 7, seenTutorial: true });
+  const b = beginLevel(s, levelFor);
+  const mid = playSome(b.save, b.state, updateLevelGame);
+  assert.ok(mid.state.moves > 0 && mid.save.levelGame);
+  const r = tryAgain(mid.save, { kind: 'level', state: mid.state }, { levelFor, dailyLevel });
+  assert.equal(r.save.attempt, 1);
+  assert.equal(r.state.attempt, 1);
+  assert.equal(r.state.moves, 0);
+  assert.equal(r.state.levelN, 7);
+  assert.deepEqual(r.save.levelGame, r.state, 'the given-up game is gone');
+  assert.equal(r.save.stats.games, mid.save.stats.games + 1);
+  assert.equal(r.save.level, 7);
+  // Winning now records it as won on try 2, with no first-try best (R22).
+  const end = playOut(r.state, () => {});
+  let won = r.save;
+  if (end.status === 'won') {
+    won = updateLevelGame(r.save, r.state, end, { type: 'place' });
+    assert.deepEqual(won.levelStats[7].slice(0, 2), [null, 2]);
+  }
+});
+
+test('R26 try again mid-replay: the first-try board again, counting another replay', () => {
+  const s = normalizeSave({ level: 9, levelStats: { 4: [40, 1, 1] } });
+  const b = beginReplay(s, 4, levelFor, { fresh: true });
+  const mid = playSome(b.save, b.state, updateReplayGame);
+  const r = tryAgain(mid.save, { kind: 'replay', state: mid.state }, { levelFor, dailyLevel });
+  assert.deepEqual(r.save.levelStats[4], [40, 1, 3]);
+  assert.equal(r.state.moves, 0);
+  assert.equal(r.state.attempt, 0);
+  assert.deepEqual(r.state.tray, b.state.tray, 'same first-try deal');
+  assert.deepEqual(r.save.replayGame, r.state);
+  assert.equal(r.save.level, 9);
+});
+
+test('R26 try again mid-daily: the same board, one more try, and the shared result is untouched', () => {
+  const key = '2026-12-16';
+  const s = normalizeSave({ level: 3 });
+  const b = beginDaily(s, key, dailyLevel);
+  const mid = playSome(b.save, b.state, (sv, before, after, action) => updateDailyGame(sv, key, before, after, action));
+  const r = tryAgain(mid.save, { kind: 'daily', key, state: mid.state }, { levelFor, dailyLevel });
+  assert.equal(r.save.daily[key].tries, 2);
+  assert.equal(r.save.daily[key].last, null, 'giving up shares nothing');
+  assert.equal(r.save.daily[key].won, false);
+  assert.equal(r.state.moves, 0);
+  assert.deepEqual(r.state.tray, b.state.tray, 'the daily always deals the same board');
+  assert.deepEqual(r.save.dailyGame, { key, state: r.state });
+});
+
+test('R26 try again refuses a game that is already over or unknown', () => {
+  const s = normalizeSave({ level: 3 });
+  const b = beginLevel(s, levelFor);
+  assert.deepEqual(tryAgain(b.save, { kind: 'level', state: { ...b.state, status: 'won' } }, { levelFor, dailyLevel }), { error: 'not-playing' });
+  assert.deepEqual(tryAgain(b.save, { kind: 'other', state: b.state }, { levelFor, dailyLevel }), { error: 'not-playing' });
 });

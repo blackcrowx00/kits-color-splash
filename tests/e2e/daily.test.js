@@ -33,7 +33,7 @@ test('R17 R18 daily: play it, see the result, share it to the family (share shee
   const { page, problems, context } = await openPage(env, { init: SHARE_STUB });
   await setSave(page, { seenTutorial: true, seenTips: SEEN_TIPS });
   await page.click('#daily-btn');
-  assert.match(await page.textContent('#level-title'), /^Daily Splash #\d+$/);
+  assert.match(await page.textContent('#level-title'), /^Daily #\d+$/);
   await finishDaily(page);
   assert.equal((await state(page)).status, 'won');
   await page.waitForSelector('#share-btn');

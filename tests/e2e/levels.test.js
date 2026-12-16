@@ -63,7 +63,8 @@ test('R23 R22 Levels: a won level replays on its first-try board and the level i
   assert.equal(await page.textContent('#my-score'), 'Your best: 99 moves');
   assert.equal(await page.textContent('#my-detail'), 'Won on try 2');
   await page.click('#replay-btn');
-  assert.equal(await page.textContent('#level-title'), 'Replay · Level 3');
+  assert.equal(await page.textContent('#level-title'), 'Level 3');
+  assert.equal(await page.textContent('#level-sub'), `Replay · ${levelFor(3).name}`);
   const s0 = await state(page);
   assert.equal(s0.mode, 'replay');
   assert.deepEqual(s0.tray, firstTry(3).tray, 'the same first-try deal everyone gets');

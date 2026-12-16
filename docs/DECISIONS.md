@@ -228,3 +228,25 @@ The family asked for a color-blind mode in Settings.
   emoji squares. One switch for all types, rather than a menu per type: the
   one set works for all three, and it's simpler for the family.
 - The title logo keeps the usual colors (it's decoration, not play).
+
+## 2026-12-16: Version 1.6.0: Try again mid-level
+
+Asked by the family: the only way to start over a level that was clearly lost
+was to fill the whole board.
+
+- A **Try again** button (circle arrow) sits next to Undo in the top bar, in
+  levels, replays and the daily. It asks first ("Keep playing" cancels), since
+  a mis-tap would throw away the game.
+- **It counts as a try, exactly like a full board** (R26). Otherwise giving up
+  just before losing would hide how many tries a level took, and the family
+  asked for struggles to show (R22). A level deals its next attempt; a replay
+  and the daily deal the same board again (their boards never change).
+- Giving up the daily records no result, so the shared result is always from
+  a finished try.
+- It's off while tiles are moving and once a game has ended (the end-of-game
+  cards already offer Try again).
+- The top bar now has three buttons, so titles got shorter to fit the
+  smallest iPhone on one line: "Level 188" with "Replay · name" underneath,
+  and "Daily #12". A test checks the longest cases.
+- Bookkeeping lives in one pure function, `tryAgain` in
+  `web/engine/progress.js`, also used by the lose card.

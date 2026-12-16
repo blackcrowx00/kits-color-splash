@@ -56,6 +56,13 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
 
 ## Level design
 
+- **R26 Try again mid-game.** During a level, replay or daily, the Try again
+  button in the top bar gives up the game in progress and starts the next
+  try, after asking first. It counts as a try, exactly like a full board: a
+  level deals its next attempt (R13), a replay deals the first-try board again
+  and counts another replay (R23), and the daily deals its same board again
+  and counts another try (R17). The given-up game isn't kept and doesn't
+  change the daily's shared result.
 - **R14 Helpful offers.** With chance `helpPct` (percent), a new stack's top
   color is one that is already showing on top of a board stack.
 - **R15 Starting stacks.** Some levels start with `startStacks` stacks on the

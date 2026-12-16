@@ -68,6 +68,14 @@
   in backup codes and the family backup; Start over keeps it.
 - [x] Tests: 125 unit tests, 41 browser tests, simulator (0 stuck games)
 
+## Try again mid-level (version 1.6.0, 2026-12-16)
+
+- [x] A Try again button in the top bar (R26), asking first, for levels,
+  replays and the daily; it counts as a try exactly like a full board.
+- [x] Shorter game titles so the top bar fits the smallest iPhone
+  ("Level 188" with "Replay · name" underneath; "Daily #12").
+- [x] Tests: 129 unit tests, 45 browser tests, simulator (0 stuck games)
+
 ## Next: play-test feedback (do this before adding anything)
 
 - Is the difficulty right? Levels 1-30 should feel easy; 30-100 should start to make you think.

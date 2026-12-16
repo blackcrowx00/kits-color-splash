@@ -89,7 +89,7 @@ test('the game works offline after the first visit (service worker)', async () =
   // The daily needs no internet either.
   await page.click('#home-btn');
   await page.click('#daily-btn');
-  assert.match(await page.textContent('#level-title'), /Daily Splash/);
+  assert.match(await page.textContent('#level-title'), /^Daily #\d+$/);
   await context.setOffline(false);
   assert.deepEqual(problems.filter((p) => !p.includes('failed request')), []);
   await context.close();

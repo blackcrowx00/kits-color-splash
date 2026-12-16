@@ -138,6 +138,21 @@ export function updateDailyGame(save, key, before, after, action) {
 }
 
 /**
+ * R26: give up the game in progress (or just lost) and start the next try:
+ * a level's next attempt, the replay's first-try board again, or the daily's
+ * board again. Counts as a try like a full board does.
+ * game: { kind: 'level' | 'replay' | 'daily', key?, state }.
+ */
+export function tryAgain(save, game, { levelFor, dailyLevel }) {
+  const status = game && game.state && game.state.status;
+  if (status !== 'playing' && status !== 'lost') return { error: 'not-playing' };
+  if (game.kind === 'level') return retryLevel(save, levelFor);
+  if (game.kind === 'replay') return beginReplay(save, game.state.levelN, levelFor, { fresh: true });
+  if (game.kind === 'daily') return beginDaily(save, game.key, dailyLevel, { fresh: true });
+  return { error: 'not-playing' };
+}
+
+/**
  * Start the levels over from level 1 (a fresh play-through). Stats, level
  * scores and intros reset; settings, daily results and family membership stay.
  */

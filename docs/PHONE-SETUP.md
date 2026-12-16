@@ -86,6 +86,10 @@ Your progress is kept.
   to tell similar colors apart.
 - **Undo**: the curved arrow at the top right. Three per try, and it works
   even right after the board fills up.
+- **Try again**: the circle arrow next to Undo. If you know a level is lost,
+  tap it, then **Try again**, to start a fresh try without filling the board.
+  It counts as a try, just like a full board. In a replay or the daily you
+  get the same board again.
 - **Levels**: every level you've won. Tap one to see your score and the
   family's, then **Replay** it. Replays use the first-try board, the same one
   everyone gets, so fewer moves wins fair and square. Replays never change

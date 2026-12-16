@@ -10,7 +10,7 @@ import { applyAction, iceOf, locksOf } from '../engine/engine.js';
 import { levelFor } from '../engine/catalog.js';
 import { dailyLevel, dailyNumber } from '../engine/daily.js';
 import { dailyShareText } from '../engine/share.js';
-import { beginLevel, retryLevel, updateLevelGame, beginDaily, updateDailyGame, startOver, beginReplay, updateReplayGame, levelStat } from '../engine/progress.js';
+import { beginLevel, updateLevelGame, beginDaily, updateDailyGame, startOver, beginReplay, updateReplayGame, levelStat, tryAgain } from '../engine/progress.js';
 import { makeBackupCode, readBackupCode, dailyStreak } from '../engine/save.js';
 import { cleanName, cleanCode, playerId, playerRecord, leaderboard, todayText, levelScores } from '../engine/family.js';
 import { cloudReady, listFamily, putRecord } from './cloud.js';
@@ -195,14 +195,16 @@ function playDaily({ fresh = false } = {}) {
 
 function renderHud() {
   const s = game.state;
-  $('level-title').textContent = game.kind === 'level' ? `Level ${s.levelN}` : game.kind === 'replay' ? `Replay · Level ${s.levelN}` : `Daily Splash #${dailyNumber(game.key)}`;
-  $('level-sub').textContent = s.label;
+  // Short titles so the top bar fits the smallest iPhone; the kind of game goes underneath.
+  $('level-title').textContent = game.kind === 'daily' ? `Daily #${dailyNumber(game.key)}` : `Level ${s.levelN}`;
+  $('level-sub').textContent = game.kind === 'replay' ? `Replay · ${s.label}` : s.label;
   const shown = Math.min(s.cleared, s.goal);
   $('goal-text').textContent = `${shown} / ${s.goal}`;
   $('goal-fill').style.width = `${((100 * shown) / s.goal).toFixed(1)}%`;
   $('moves-text').textContent = String(s.moves);
   $('undo-count').textContent = String(s.undoLeft);
   $('undo-btn').disabled = busy || s.undoLeft <= 0 || !s.history.length || s.status === 'won';
+  $('restart-btn').disabled = busy || s.status !== 'playing';
   $('hint').classList.toggle('hidden', !(game.kind === 'level' && s.levelN === 1 && s.moves === 0));
 }
 
@@ -267,6 +269,7 @@ async function doPlace(slot, cell) {
   renderTray(before.tray.map((t, i) => (i === slot ? null : t)));
   renderHud();
   $('undo-btn').disabled = true;
+  $('restart-btn').disabled = true;
   try {
     await view.play(r.events, before.board, iceOf(before), locksOf(before));
   } finally {
@@ -476,6 +479,36 @@ function undoButton() {
   return h('button', { class: 'modal-btn teal', id: 'modal-undo-btn', onclick: doUndo }, `Undo last move (${s.undoLeft} left)`);
 }
 
+/** R26: give up the game in progress (or just lost) and start the next try. */
+function startNextTry() {
+  const r = tryAgain(save, game, { levelFor, dailyLevel: getDaily });
+  if (r.error) return;
+  save = r.save;
+  persist();
+  startGame(game.kind, game.key, r.state);
+}
+
+/** R26: the top-bar Try again button asks first, since it counts as a try. */
+function restartModal() {
+  if (busy || !game || game.state.status !== 'playing') return;
+  const n = game.state.levelN;
+  const text = {
+    level: `You'll get a new set of stacks. This counts as a try.`,
+    replay: `Same board as before. This counts as another replay.`,
+    daily: `Same board as before. This counts as another try.`,
+  }[game.kind];
+  const title = { level: `Start Level ${n} again?`, replay: `Replay Level ${n} from the start?`, daily: `Start the Daily Splash again?` }[game.kind];
+  openModal(
+    h('div', { class: 'emoji' }, '🔄'),
+    h('h2', {}, title),
+    h('p', {}, text),
+    btns(
+      h('button', { class: 'modal-btn coral', id: 'restart-confirm-btn', onclick: startNextTry }, 'Try again'),
+      h('button', { class: 'modal-btn', id: 'restart-cancel-btn', onclick: closeModal }, 'Keep playing'),
+    ),
+  );
+}
+
 function loseModal() {
   const s = game.state;
   openModal(
@@ -484,13 +517,7 @@ function loseModal() {
     h('p', {}, `You splashed ${s.cleared} of ${s.goal} tiles.`),
     btns(
       undoButton(),
-      h('button', { class: 'modal-btn coral', id: 'retry-btn', onclick: () => {
-        if (game.kind === 'replay') return playReplay(s.levelN, { fresh: true });
-        const r = retryLevel(save, levelFor);
-        save = r.save;
-        persist();
-        startGame('level', null, r.state);
-      } }, 'Try again'),
+      h('button', { class: 'modal-btn coral', id: 'retry-btn', onclick: startNextTry }, 'Try again'),
       h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
     ),
   );
@@ -568,7 +595,7 @@ function howToModal(first = false) {
     step('1', 'Drag a stack from the bottom onto any empty spot. (Or tap a stack, then tap a spot.)'),
     step('2', 'When the top colors of two neighbors match, those tiles slide together.'),
     step('3', 'Get 10 of one color on top and they splash away! Splash enough tiles to finish the level.'),
-    step('4', "If the board fills up, use Undo or try again. There's no timer — take your time."),
+    step('4', "If the board fills up, use Undo or try again. Stuck? The circle arrow at the top starts a fresh try any time. There's no timer — take your time."),
     save.seenTips.frozen ? step('❄', TIPS.frozen.text) : null,
     save.seenTips.locks ? step('🔒', TIPS.locks.text) : null,
     btns(
@@ -1126,6 +1153,7 @@ $('family-btn').addEventListener('click', familyModal);
 $('settings-btn').addEventListener('click', settingsModal);
 $('home-btn').addEventListener('click', goHome);
 $('undo-btn').addEventListener('click', doUndo);
+$('restart-btn').addEventListener('click', restartModal);
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !game) renderHome();
