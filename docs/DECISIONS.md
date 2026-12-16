@@ -173,3 +173,30 @@ better), to replay finished levels, and to see who struggled.
   past that, about 1,500 levels). It's optional in the Firestore rules so
   version 1.2 phones keep syncing.
 - Levels from before 1.3 show as won with no score; replaying sets one.
+
+## 2026-12-16: Version 1.4.0: a new world every 50 levels
+
+The family asked for the look to change every 50 levels (space, retro,
+arctic, Chinese, Japanese, European, western, city scapes); the 10th world was
+left to Claude, who picked Under the sea (it echoes the tropical start and
+looks unlike the other nine).
+
+- **Tile colors never change.** Players learn the colors, and color symbols
+  depend on them; only the background, the empty board spaces, the tray strip
+  and the level names change.
+- **All art is drawn in code** (SVG shapes in `web/js/themes.js`), so it works
+  offline, copies nothing, and adds no image files. The Japanese and Chinese
+  worlds use landscapes and festival details (cherry blossoms, a bridge, Mount
+  Fuji-style peak, lanterns, a pagoda), not people or caricatures.
+- **The world follows the level shown:** home and the daily use your current
+  level; a replay uses its own level, so replaying level 20 is back on the
+  island. After level 500 the worlds repeat.
+- **Names:** each world has its own words and board names. Tropical keeps the
+  original lists, so levels 1-50 keep their names; only the `name` field of
+  levels 51-500 changed in `web/data/levels.js` (boards and deals are the same).
+- **Readability:** the small stats and goal text sit on a soft pill (dark under
+  light text, light under dark text); a test checks 4.5:1 contrast on every
+  background color stop, and the level title outline against the title color.
+- `color-mix()` isn't used because iOS 15 Safari lacks it; the title outline's
+  translucent color is computed in JavaScript.
+- No theme picker yet; asked the family whether they want one.

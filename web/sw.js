@@ -2,7 +2,7 @@
 // opens and plays with no internet. Bump VERSION (here and in version.js) for
 // every release; a test checks they match and that FILES lists every file.
 
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const CACHE = `kits-color-splash-${VERSION}`;
 
 const FILES = [
@@ -22,6 +22,7 @@ const FILES = [
   'js/cloud.js',
   'js/sound.js',
   'js/storage.js',
+  'js/themes.js',
   'engine/bot.js',
   'engine/calendar.js',
   'engine/catalog.js',
@@ -36,6 +37,7 @@ const FILES = [
   'engine/save.js',
   'engine/shapes.js',
   'engine/share.js',
+  'engine/themes.js',
   'engine/tune.js',
   'data/levels.js',
 ];

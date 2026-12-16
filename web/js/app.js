@@ -1,6 +1,8 @@
 // Kit's Color Splash: screens, input, and saving. The rules live in ../engine/.
 
-import { drawSky, drawLogo, el } from './art.js';
+import { drawLogo, el } from './art.js';
+import { applyTheme, drawThemeSky, themeGradient } from './themes.js';
+import { themeFor, themeRange } from '../engine/themes.js';
 import { BoardView, drawStack, drawIce, drawLock } from './boardview.js';
 import { Sound } from './sound.js';
 import { loadSave, writeSave, askPersistent, todayKey } from './storage.js';
@@ -65,6 +67,7 @@ function showScreen(id) {
 }
 
 function renderHome() {
+  applyTheme(themeFor(save.level).id, $('sky'));
   const lvl = levelFor(save.level);
   $('play-title').textContent = `Play Level ${save.level}`;
   $('play-sub').textContent = save.levelGame && save.levelGame.moves > 0 ? `${lvl.name} · keep going` : lvl.name;
@@ -105,6 +108,8 @@ function goHome() {
 
 function startGame(kind, key, state) {
   game = { kind, key, state };
+  // R24: a level (or replay) shows its own world; the daily shows yours.
+  applyTheme(themeFor(kind === 'daily' ? save.level : state.levelN).id, $('sky'));
   selected = -1;
   view.symbols = save.settings.symbols;
   view.setLevel(state);
@@ -428,8 +433,25 @@ function btns(...list) {
   return h('div', { class: 'modal-btns' }, ...list.filter(Boolean));
 }
 
+/** A card announcing the world that starts at level n (R24). */
+function newWorldCard(n) {
+  const t = themeFor(n);
+  const { from, to } = themeRange(n);
+  const art = h('div', { class: 'world-art', 'aria-hidden': 'true' });
+  art.style.background = themeGradient(t.id);
+  drawThemeSky(art, t.id, { bottom: true });
+  return h(
+    'div',
+    { class: 'new-world', id: 'new-world', 'data-theme': t.id },
+    art,
+    h('div', { class: 'world-text' }, h('div', { class: 'world-title' }, `${t.emoji} ${t.welcome}`), h('div', { class: 'world-sub' }, `Levels ${from}–${to} have a brand-new look.`)),
+  );
+}
+
 function winModal(state) {
   const firstTry = !state.attempt;
+  const newWorld = themeFor(state.levelN + 1).id !== themeFor(state.levelN).id;
+  if (newWorld) sound.play('world');
   openModal(
     h('div', { class: 'emoji' }, '🌺'),
     h('h2', {}, `Level ${state.levelN} complete!`),
@@ -439,6 +461,7 @@ function winModal(state) {
       ? h('p', { class: 'small-note', id: 'score-note' }, `⭐ Your score: ${state.moves} moves on the first-try board.`)
       : h('p', { class: 'small-note', id: 'score-note' }, `Won on try ${state.attempt + 1}! Replay it from Levels to set a score on the first-try board.`),
     scoreList(state.levelN),
+    newWorld ? newWorldCard(state.levelN + 1) : null,
     btns(
       h('button', { class: 'modal-btn coral', id: 'next-btn', onclick: () => playLevel() }, `Play Level ${state.levelN + 1}`),
       h('button', { class: 'modal-btn', onclick: goHome }, 'Home'),
@@ -783,7 +806,7 @@ function levelsModal(groupIn) {
           'div',
           { class: 'group-tabs' },
           ...Array.from({ length: groups }, (_, g) =>
-            h('button', { class: 'group-btn' + (g === group ? ' on' : ''), 'data-group': g, onclick: () => levelsModal(g) }, `${g * LEVEL_GROUP + 1}–${(g + 1) * LEVEL_GROUP}`),
+            h('button', { class: 'group-btn' + (g === group ? ' on' : ''), 'data-group': g, 'aria-label': `${themeFor(g * LEVEL_GROUP + 1).name}, levels ${g * LEVEL_GROUP + 1} to ${(g + 1) * LEVEL_GROUP}`, onclick: () => levelsModal(g) }, `${themeFor(g * LEVEL_GROUP + 1).emoji} ${g * LEVEL_GROUP + 1}–${(g + 1) * LEVEL_GROUP}`),
           ),
         )
       : null;
@@ -1085,7 +1108,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !game) renderHome();
 });
 
-drawSky($('sky'));
+applyTheme(themeFor(save.level).id, $('sky'));
 drawLogo($('logo-art'), PALETTE.map((p) => p.hex));
 renderHome();
 showScreen('home');

@@ -19,39 +19,7 @@ export function shade(hex, amt) {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
-function palmLeaf(parent, x, y, angle, scale, color) {
-  const g = el('g', { transform: `translate(${x} ${y}) rotate(${angle}) scale(${scale})` }, parent);
-  el('path', { d: 'M0 0 C 40 -30, 110 -30, 160 0 C 110 -10, 40 -8, 0 0 Z', fill: color }, g);
-  for (let i = 1; i < 9; i++) {
-    const t = i / 9;
-    const px = 160 * t;
-    const py = -22 * Math.sin(Math.PI * t) + 2;
-    el('path', { d: `M${px} ${py} q 6 ${14 + 10 * Math.sin(Math.PI * t)} ${14} ${18 + 8 * Math.sin(Math.PI * t)}`, stroke: color, 'stroke-width': 7, 'stroke-linecap': 'round', fill: 'none' }, g);
-    el('path', { d: `M${px} ${py - 2} q 6 ${-14 - 8 * Math.sin(Math.PI * t)} ${16} ${-16 - 6 * Math.sin(Math.PI * t)}`, stroke: color, 'stroke-width': 6, 'stroke-linecap': 'round', fill: 'none' }, g);
-  }
-  return g;
-}
-
-/** Background: sun, waves and palm leaves in the corners. */
-export function drawSky(container) {
-  const svg = el('svg', { viewBox: '0 0 400 800', preserveAspectRatio: 'xMidYMid slice' });
-  const sun = el('g', { opacity: 0.9 }, svg);
-  el('circle', { cx: 330, cy: 90, r: 46, fill: '#FFE27A' }, sun);
-  el('circle', { cx: 330, cy: 90, r: 62, fill: '#FFE27A', opacity: 0.35 }, sun);
-  for (let i = 0; i < 3; i++) {
-    const y = 640 + i * 46;
-    el('path', {
-      d: `M0 ${y} q 25 -16 50 0 t 50 0 t 50 0 t 50 0 t 50 0 t 50 0 t 50 0 t 50 0 V 800 H 0 Z`,
-      fill: ['#7FE0E6', '#A6EEE6', '#FFF0C4'][i],
-      opacity: 0.55,
-    }, svg);
-  }
-  palmLeaf(svg, -20, 30, 18, 1.05, '#2FA65A');
-  palmLeaf(svg, -30, 70, 42, 0.9, '#3CC46B');
-  palmLeaf(svg, 420, 760, 200, 0.9, '#2FA65A');
-  palmLeaf(svg, 430, 720, 222, 0.75, '#3CC46B');
-  container.appendChild(svg);
-}
+// The background pictures for each theme are in themes.js.
 
 /** Logo: a little stack of colored hex tiles with a hibiscus. */
 export function drawLogo(container, colors) {

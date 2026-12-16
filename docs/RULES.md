@@ -98,6 +98,17 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
   Replays never change your current level or the level game you have in
   progress. Undo works as usual (R12).
 
+## Themes
+
+- **R24 Themes.** Every 50 levels the game moves to a new world with its own
+  background picture, board colors and level names: Tropical (1–50), Arctic,
+  Space, Retro arcade, Japanese garden, Lantern festival, European old town,
+  Wild West, City lights and Under the sea (451–500). After level 500 the ten
+  worlds repeat in the same order. The theme follows your current level on the
+  home screen and in the daily; a replay shows its own level's world. Tile
+  colors (and color symbols) never change between worlds. Winning the last
+  level of a world shows a "welcome to the next world" card.
+
 ## Daily Splash
 
 - **R17 Daily puzzle.** There's one puzzle per calendar day, the same for

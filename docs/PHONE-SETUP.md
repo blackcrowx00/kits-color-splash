@@ -86,6 +86,11 @@ Your progress is kept.
   family's, then **Replay** it. Replays use the first-try board, the same one
   everyone gets, so fewer moves wins fair and square. Replays never change
   your current level.
+- **Worlds**: every 50 levels the game moves to a new world with its own
+  picture and level names: the island, the Arctic, space, a retro arcade, a
+  Japanese garden, a lantern festival, a European old town, the Wild West, city
+  lights and under the sea. Tile colors stay the same everywhere. The tabs in
+  **Levels** show each world's emoji, and a replay shows its own world.
 - **Start over from Level 1**: in Settings, tap it twice. Your scores reset;
   settings, daily results and the family stay.
 - **Frozen stacks and locked spaces**: tap one for a reminder of how it works.

@@ -5,6 +5,7 @@
 import { hashString } from './rng.js';
 import { SHAPES } from './shapes.js';
 import { MAX_COLORS } from './rules.js';
+import { themeFor } from './themes.js';
 
 /** Everything that shapes the difficulty curve, in one place. */
 export const LEVEL_CURVE = Object.freeze({
@@ -128,16 +129,12 @@ export function levelSeed(n) {
   return hashString(`kits-color-splash:level:${n}`);
 }
 
-const ADJECTIVES = [
-  'Sunny', 'Breezy', 'Sparkly', 'Coconut', 'Mango', 'Sandy', 'Golden', 'Hidden', 'Lazy',
-  'Bright', 'Coral', 'Moonlit', 'Twinkly', 'Salty', 'Sleepy', 'Happy', 'Turquoise', 'Ripe',
-  'Dreamy', 'Wavy', 'Bubbly', 'Starry', 'Shady', 'Cheery', 'Rosy', 'Lucky', 'Jolly', 'Zesty',
-];
-
+/** A level's name: an adjective and a board name from its theme (R24). */
 export function levelName(n, shapeId) {
-  const adj = ADJECTIVES[hashString(`name:${n}`) % ADJECTIVES.length];
-  const shape = shapeId === 'coral-reef' ? 'Coral Reef' : SHAPES[shapeId].name;
-  return adj === shape.split(' ')[0] ? shape : `${adj} ${shape}`;
+  const theme = themeFor(n);
+  const adj = theme.adjectives[hashString(`name:${n}`) % theme.adjectives.length];
+  const board = theme.boards[shapeId];
+  return adj === board.split(' ')[0] ? board : `${adj} ${board}`;
 }
 
 function shapeSize(id) {

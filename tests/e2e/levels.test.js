@@ -192,8 +192,8 @@ test('R23 Levels on the smallest iPhone: groups of 50, every button big enough t
   assert.ok(fits, 'home screen fits');
   await page.click('#levels-btn');
   await zoomDone(page);
-  assert.deepEqual(await page.$$eval('.group-btn', (els) => els.map((e) => e.textContent)), ['1–50', '51–100', '101–150']);
-  assert.equal(await page.locator('.group-btn.on').textContent(), '101–150');
+  assert.deepEqual(await page.$$eval('.group-btn', (els) => els.map((e) => e.textContent)), ['🌴 1–50', '❄️ 51–100', '🚀 101–150']);
+  assert.equal(await page.locator('.group-btn.on').textContent(), '🚀 101–150');
   assert.equal(await page.locator('#level-grid .lvl-btn').count(), 19, 'levels 101-119');
   const small = await page.$$eval('#modal button', (els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
   assert.equal(small, 0);

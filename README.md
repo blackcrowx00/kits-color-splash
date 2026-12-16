@@ -3,7 +3,8 @@
 A free, ad-free, offline color-stacking puzzle for the family. Drag stacks of
 hexagon tiles onto the board; matching colors slide together; 10 of one color
 on top splash away. 500 tuned levels (then endless), a Daily Splash to share in
-the family chat, frozen stacks and locked spaces, replays of won levels with move scores, an optional family
+the family chat, a new world every 50 levels (island, Arctic, space, retro
+arcade and more), frozen stacks and locked spaces, replays of won levels with move scores, an optional family
 leaderboard with cloud backup ([docs/FAMILY-SETUP.md](docs/FAMILY-SETUP.md)), three undos per
 try, and no timers, ads, purchases, lives or tracking.
 

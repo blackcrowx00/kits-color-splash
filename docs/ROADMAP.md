@@ -43,13 +43,21 @@
 - [x] Tests: 117 unit tests, 36 browser tests, simulator (0 stuck games)
 - [x] Firebase set up with the 1.3 rules; Project ID in `web/cloud-config.js` (1.3.1, 2026-12-16). Checked live: the family code reads, writes and deletes; a wrong code and unknown fields are refused; the game joined, uploaded and listed the family with no errors.
 
-## Next: themes (version 1.4, agreed 2026-12-16)
+## Themes (version 1.4.0, 2026-12-16)
 
-- A new look every 50 levels: Tropical, Arctic, Space, Retro arcade, Japanese
-  garden, Chinese lantern festival, European old town, Wild West, City
-  skyline, and a 10th of Claude's choice; then they repeat.
-- Same tile colors in every theme; background, board look and level names change.
-- A short celebration on reaching each new theme. Screenshots of every theme before release.
+- [x] A new world every 50 levels (R24): Tropical, Arctic, Space, Retro arcade,
+  Japanese garden, Lantern festival, European old town, Wild West, City lights,
+  Under the sea (451-500, Claude's pick); then they repeat.
+- [x] Each world has its own background picture (drawn in code, works offline),
+  board colors, status-bar color and level names; levels 1-50 keep their names.
+- [x] Same tile colors in every world. Small text sits on a soft pill so it
+  stays readable over the pictures (contrast checked by a test).
+- [x] "Welcome to the next world" card and sound on winning a world's last level.
+- [x] Levels tabs show each world's emoji; replays show their own world; the
+  daily shows your current world.
+- [x] Tests: 122 unit tests, 40 browser tests, simulator (4,620 games, 0 stuck)
+- Open question for the family: a theme picker in Settings (play in a favorite
+  world)? For now the world always follows the level.
 
 ## Next: play-test feedback (do this before adding anything)
 

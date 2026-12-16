@@ -63,6 +63,9 @@ export class Sound {
       case 'thaw': // a crisp crack
         [1568, 1175].forEach((f, i) => this.tone(f, i * 0.05, 0.08, { type: 'square', vol: 0.05 }));
         break;
+      case 'world': // a new theme: a bright rising run
+        [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, i * 0.08, 0.26, { type: 'triangle', vol: 0.12 }));
+        break;
       case 'unlock':
         [659, 988].forEach((f, i) => this.tone(f, i * 0.09, 0.18, { type: 'triangle', vol: 0.13 }));
         break;

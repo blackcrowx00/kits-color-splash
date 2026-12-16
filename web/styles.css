@@ -8,6 +8,13 @@
   --ink: #23324a;
   --ink-soft: #4f5f78;
   --white: #ffffff;
+  /* Theme colors (R24): set by web/js/themes.js; these are the tropical ones. */
+  --bg: linear-gradient(180deg, #38c6d9 0%, #7fe0e6 38%, #c9f4ea 62%, #fff0c4 100%);
+  --on-bg: #23324a;
+  --title: #ffffff;
+  --title-shadow: rgba(11, 85, 102, 0.45);
+  --chip: rgba(255, 255, 255, 0.72);
+  --tray-bg: rgba(255, 255, 255, 0.55);
   --cell: #fff7e0;
   --cell-stroke: #e8cf96;
   --font: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -36,7 +43,7 @@ body {
 }
 
 body {
-  background: linear-gradient(180deg, #38c6d9 0%, #7fe0e6 38%, #c9f4ea 62%, #fff0c4 100%);
+  background: var(--bg);
 }
 
 #sky {
@@ -211,9 +218,13 @@ button:focus-visible {
   color: #fff;
 }
 .home-stats {
-  margin: 4px 0 0;
+  margin: 4px auto 0;
+  width: fit-content;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--chip);
   font-weight: 700;
-  color: var(--ink-soft);
+  color: var(--on-bg);
   font-size: 15px;
   text-align: center;
 }
@@ -276,14 +287,14 @@ button:focus-visible {
 .level-title {
   font-size: 22px;
   font-weight: 900;
-  color: #fff;
-  text-shadow: 0 2px 0 rgba(0, 70, 90, 0.35);
+  color: var(--title);
+  text-shadow: 0 2px 0 var(--title-shadow), 0 0 4px var(--title-shadow);
 }
 .level-sub {
   font-size: 14px;
   font-weight: 800;
-  color: #fff;
-  text-shadow: 0 1px 0 rgba(0, 70, 90, 0.35);
+  color: var(--title);
+  text-shadow: 0 1px 0 var(--title-shadow), 0 0 3px var(--title-shadow);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -308,10 +319,14 @@ button:focus-visible {
 }
 .goal-text {
   text-align: center;
-  margin-top: 3px;
+  margin: 3px auto 0;
+  width: fit-content;
+  padding: 1px 12px;
+  border-radius: 999px;
+  background: var(--chip);
   font-weight: 800;
   font-size: 15px;
-  color: var(--ink);
+  color: var(--on-bg);
 }
 
 .board-wrap {
@@ -365,7 +380,7 @@ button:focus-visible {
   text-align: center;
   font-weight: 800;
   font-size: 17px;
-  color: var(--ink);
+  color: var(--on-bg);
   animation: bob 1.2s ease-in-out infinite;
 }
 @keyframes bob {
@@ -380,7 +395,7 @@ button:focus-visible {
   align-items: flex-end;
   gap: 8px;
   padding: 8px 6px 4px;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--tray-bg);
   border-radius: 26px;
   min-height: 128px;
   touch-action: none;
@@ -921,4 +936,64 @@ button:focus-visible {
   font-size: 13px;
   font-weight: 650;
   color: var(--ink-soft);
+}
+
+/* The background picture fades in when the theme changes. */
+#sky svg {
+  animation: sky-in 0.5s ease-out;
+}
+@keyframes sky-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- New world card (R24) ---------- */
+
+.new-world {
+  margin: 12px 0 4px;
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  height: 150px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.1);
+  animation: world-in 0.6s ease-out;
+}
+.world-art {
+  position: absolute;
+  inset: 0;
+}
+.world-art svg {
+  width: 100%;
+  height: 100%;
+}
+.world-text {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88);
+}
+.world-title {
+  font-weight: 900;
+  font-size: 17px;
+}
+.world-sub {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+@keyframes world-in {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-world,
+  #sky svg {
+    animation: none;
+  }
 }
