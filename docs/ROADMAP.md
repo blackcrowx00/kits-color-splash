@@ -82,7 +82,7 @@
   touch each other used to join only one of them. Now every touching stack
   with the same top color gathers onto one stack (R6, R7).
 - [x] Re-tuned all 500 levels for the new sliding (0 more than 0.15 off target)
-- [x] Tests: 131 unit tests, 45 browser tests, simulator (4,620 games, 0 stuck)
+- [x] Tests: 132 unit tests, 45 browser tests, simulator (4,620 games, 0 stuck)
 
 ## Next: play-test feedback (do this before adding anything)
 
