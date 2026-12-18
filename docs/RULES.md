@@ -25,14 +25,17 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
 - **R5 Matching tops slide.** After you place a stack, if a neighboring stack
   has the same top color, the top tiles of that color slide together onto one
   stack.
-- **R6 Which way tiles slide.** Among the stack that just changed and its
-  matching neighbors, tiles slide onto:
+- **R6 Which way tiles slide.** Among the stack that just changed and every
+  stack touching it with the same top color (R7), tiles slide onto:
   1. a stack that is **all one color**; if there's more than one, or none,
   2. the stack with the **most tiles of that color on top**; if that's a tie,
   3. the stack that just changed (the one you placed, during your move);
-  4. if still tied, the first neighbor going clockwise from the right.
-- **R7 Gathering.** When the stack that just changed is where tiles go, every
-  matching neighbor sends its top band to it at once.
+  4. if still tied, the closest one, going clockwise from the right (first
+     its own neighbors, then theirs).
+- **R7 Gathering.** Matching stacks that touch gather together, even through
+  each other: if you place a blue stack between two blue stacks that don't
+  touch each other, all three gather onto one stack. Every stack in the
+  touching group sends its top band to the destination at once.
 - **R8 Chain reactions.** Whenever a stack's top color changes (it gave tiles
   away, received them, or cleared), it checks its neighbors again. Sliding
   keeps going until no two neighboring stacks share a top color.

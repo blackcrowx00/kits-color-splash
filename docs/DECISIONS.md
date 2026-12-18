@@ -250,3 +250,22 @@ was to fill the whole board.
   and "Daily #12". A test checks the longest cases.
 - Bookkeeping lives in one pure function, `tryAgain` in
   `web/engine/progress.js`, also used by the lose card.
+
+## 2026-12-18: Version 1.7.0: the whole touching group gathers
+
+Asked by the owner after play-testing: placing a blue stack between two blue
+stacks joined only one of them, when all three should stack together.
+
+- **Why it happened:** sliding only looked at the placed stack's own
+  neighbors and moved its tiles to one of them. The other blue stack didn't
+  touch that one, so it was left out.
+- **The new rule (R6, R7):** every stack in the touching group with the same
+  top color (connected through each other, not only next to the placed
+  stack) sends its top band to one destination. The destination is picked
+  the same way as before (all one color, then most on top, then the placed
+  stack); the last tie-break is now the closest stack going clockwise from
+  the right, spreading out from the placed stack.
+- The R6 clockwise tie-break test changed to match: the two side stacks now
+  both end up on the right-hand one instead of one being left behind.
+- All 500 levels were re-tuned (`npm run levels`); level seeds and `Rng` are
+  unchanged, so the boards and deals are the same, only the sliding differs.

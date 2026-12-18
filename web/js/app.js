@@ -593,7 +593,7 @@ function howToModal(first = false) {
   openModal(
     h('h2', {}, 'How to play'),
     step('1', 'Drag a stack from the bottom onto any empty spot. (Or tap a stack, then tap a spot.)'),
-    step('2', 'When the top colors of two neighbors match, those tiles slide together.'),
+    step('2', 'When touching stacks show the same top color, those tiles all slide together onto one stack.'),
     step('3', 'Get 10 of one color on top and they splash away! Splash enough tiles to finish the level.'),
     step('4', "If the board fills up, use Undo or try again. Stuck? The circle arrow at the top starts a fresh try any time. There's no timer — take your time."),
     save.seenTips.frozen ? step('❄', TIPS.frozen.text) : null,

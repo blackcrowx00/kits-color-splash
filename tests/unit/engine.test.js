@@ -171,20 +171,39 @@ test('R6 a full tie goes to the stack you just placed', () => {
 
 test('R6 a tie between neighbors goes to the first one clockwise from the right', () => {
   // Right (1,0) and left (-1,0) are both [0,0]; placed [1,0] is mixed.
+  // The whole touching group gathers (R7), onto the right one.
   const s = makeState({ board: { '1,0': [0, 0], '-1,0': [0, 0] }, tray: [[1, 0], [3], [3]] });
   const r = place(s, 0, 0, 0);
-  assert.deepEqual(boardMap(r.state), { '1,0': [0, 0, 0], '-1,0': [0, 0], '0,0': [1] });
+  assert.deepEqual(boardMap(r.state), { '1,0': [0, 0, 0, 0, 0], '0,0': [1] });
   // And the mirror: neighbors up-right (1,-1) and left (-1,0): right comes first going
   // clockwise (right, down-right, down-left, left, up-left, up-right), so left wins.
   const s2 = makeState({ board: { '1,-1': [0, 0], '-1,0': [0, 0] }, tray: [[1, 0], [3], [3]] });
   const r2 = place(s2, 0, 0, 0);
-  assert.deepEqual(boardMap(r2.state), { '1,-1': [0, 0], '-1,0': [0, 0, 0], '0,0': [1] });
+  assert.deepEqual(boardMap(r2.state), { '-1,0': [0, 0, 0, 0, 0], '0,0': [1] });
 });
 
 test('R7 when the placed stack is the destination, every matching neighbor sends its top band', () => {
   const s = makeState({ board: { '1,0': [1, 0], '-1,0': [2, 0], '0,1': [3, 0, 0] }, tray: [[0, 0, 0], [3], [3]] });
   const r = place(s, 0, 0, 0);
   assert.deepEqual(boardMap(r.state), { '1,0': [1], '-1,0': [2], '0,1': [3], '0,0': [0, 0, 0, 0, 0, 0, 0] });
+  assert.deepEqual(checkInvariants(r.state), []);
+});
+
+test('R7 placing between two matching stacks that do not touch each other gathers all three', () => {
+  // Left (-1,0) and right (1,0) don't touch each other, only the placed cell.
+  // Left is all one color, so it's the destination; right still sends its top
+  // band there through the placed stack.
+  const s = makeState({ board: { '-1,0': [0, 0, 0], '1,0': [2, 0, 0] }, tray: [[1, 0], [3], [3]] });
+  const r = place(s, 0, 0, 0);
+  assert.deepEqual(boardMap(r.state), { '-1,0': [0, 0, 0, 0, 0, 0], '1,0': [2], '0,0': [1] });
+  assert.deepEqual(checkInvariants(r.state), []);
+});
+
+test('R7 a whole chain of touching matching stacks gathers onto one stack', () => {
+  // A line of four: (-2,0) (-1,0) [placed (0,0)] (1,0), all showing 0 on top.
+  const s = makeState({ board: { '-2,0': [0, 0, 0, 0], '-1,0': [3, 0], '1,0': [2, 0, 0] }, tray: [[1, 0], [3], [3]] });
+  const r = place(s, 0, 0, 0);
+  assert.deepEqual(boardMap(r.state), { '-2,0': [0, 0, 0, 0, 0, 0, 0, 0], '-1,0': [3], '1,0': [2], '0,0': [1] });
   assert.deepEqual(checkInvariants(r.state), []);
 });
 
