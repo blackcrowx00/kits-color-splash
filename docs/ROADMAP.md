@@ -84,6 +84,15 @@
 - [x] Re-tuned all 500 levels for the new sliding (0 more than 0.15 off target)
 - [x] Tests: 132 unit tests, 45 browser tests, simulator (4,620 games, 0 stuck)
 
+## Turn the board (version 1.8.0, 2026-12-18)
+
+- [x] Play-test ask: two buttons beside the goal bar turn the board 60
+  degrees left or right with a short spin, to see stacks hidden behind tall
+  ones (R27). Only the view turns; taps and drags land on the cell you see.
+- [x] Every board shape still fits the smallest iPhone at all six angles,
+  cells at least 44px apart and never under the buttons (a test checks)
+- [x] Tests: 131 unit tests, 47 browser tests, simulator (0 stuck games)
+
 ## Next: play-test feedback (do this before adding anything)
 
 - Is the difficulty right? Levels 1-30 should feel easy; 30-100 should start to make you think.

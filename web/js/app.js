@@ -297,6 +297,19 @@ function commit(before, after, action) {
   persist();
 }
 
+async function doTurn(dir) {
+  if (busy || !game) return;
+  busy = true;
+  sound.play('tap');
+  view.setHover(-1);
+  try {
+    await view.rotate(dir);
+  } finally {
+    busy = false;
+  }
+  view.setDropTargets(selected >= 0);
+}
+
 function doUndo() {
   if (busy || !game) return;
   const before = game.state;
@@ -596,6 +609,7 @@ function howToModal(first = false) {
     step('2', 'When touching stacks show the same top color, those tiles all slide together onto one stack.'),
     step('3', 'Get 10 of one color on top and they splash away! Splash enough tiles to finish the level.'),
     step('4', "If the board fills up, use Undo or try again. Stuck? The circle arrow at the top starts a fresh try any time. There's no timer — take your time."),
+    step('5', "Can't see behind a tall stack? The buttons beside the goal bar turn the board around."),
     save.seenTips.frozen ? step('❄', TIPS.frozen.text) : null,
     save.seenTips.locks ? step('🔒', TIPS.locks.text) : null,
     btns(
@@ -1154,6 +1168,8 @@ $('settings-btn').addEventListener('click', settingsModal);
 $('home-btn').addEventListener('click', goHome);
 $('undo-btn').addEventListener('click', doUndo);
 $('restart-btn').addEventListener('click', restartModal);
+$('turn-left-btn').addEventListener('click', () => doTurn(-1));
+$('turn-right-btn').addEventListener('click', () => doTurn(1));
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !game) renderHome();

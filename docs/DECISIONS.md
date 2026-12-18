@@ -269,3 +269,25 @@ stacks joined only one of them, when all three should stack together.
   both end up on the right-hand one instead of one being left behind.
 - All 500 levels were re-tuned (`npm run levels`); level seeds and `Rng` are
   unchanged, so the boards and deals are the same, only the sliding differs.
+
+## 2026-12-18: Version 1.8.0: turning the board
+
+Asked by the owner: the board should turn so you can look at it from
+different angles (tall stacks hide the ones behind them).
+
+- **Two buttons, 60 degrees a tap.** A hex board looks the same after a
+  60-degree turn, so every resting angle stays neat; a short spin (about a
+  third of a second) shows the turn. Buttons rather than a twist gesture,
+  because dragging on the board already places stacks.
+- **Beside the goal bar,** not on the board: in the board's corners they
+  covered cells on some shapes at some angles. Beside the goal bar they take
+  no room from the board, so every shape keeps its size.
+- **The board refits at each angle,** so it fills the space it has; every
+  shape was checked on the smallest iPhone at all six angles (44px apart or
+  more).
+- **Only the view turns.** The game, saves and scores are untouched, and the
+  rules' "clockwise from the right" still means the board as dealt. The
+  angle isn't saved: it stays for the next game and resets when the app
+  restarts.
+- New icon (a hex with a turning arrow under it) so it doesn't look like the
+  Try again arrow.

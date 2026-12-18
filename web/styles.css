@@ -301,7 +301,8 @@ button:focus-visible {
 }
 
 .goal {
-  padding: 2px 6px;
+  position: relative;
+  padding: 2px 54px;
 }
 .goal-bar {
   height: 16px;
@@ -342,6 +343,26 @@ button:focus-visible {
   height: 100%;
   overflow: visible;
   touch-action: none;
+}
+
+/* Turn the board (60 degrees a tap), either side of the goal bar. */
+.turn-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.turn-btn svg {
+  width: 22px;
+  height: 22px;
+}
+.turn-btn.left {
+  left: 4px;
+}
+.turn-btn.right {
+  right: 4px;
 }
 
 .banner {

@@ -239,3 +239,38 @@ test('animations at normal speed play through without errors (including a combo)
   assert.deepEqual(problems, []);
   await context.close();
 });
+
+test('R27 the turn buttons turn the board 60 degrees, only the view changes, and taps land on the cell you see', async () => {
+  const { page, problems, context } = await openPage(env);
+  await setSave(page, { level: 7, levelGame: null, seenTutorial: true, seenTips: SEEN_TIPS });
+  await startLevel(page);
+  const angle = async () => {
+    const a = await cellCenter(page, 0);
+    const b = await cellCenter(page, 1);
+    return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  };
+  const s0 = await state(page);
+  const a0 = await angle();
+  const c0 = await cellCenter(page, 5);
+  await page.click('#turn-right-btn');
+  await waitIdle(page);
+  const turned = (((await angle()) - a0 + 540) % 360) - 180;
+  assert.ok(Math.abs(turned - 60) < 1, `turned ${turned.toFixed(1)} degrees`);
+  assert.deepEqual(await state(page), s0, 'turning changes nothing in the game');
+  // A tap on a cell where it now sits places the stack there (a cell with no
+  // stacks around it, so nothing slides away).
+  const open = (i) => !s0.board[i].length && !(s0.locks && s0.locks[i]);
+  const cell = s0.board.findIndex((_, i) => open(i) && s0.nbrs[i].every(open));
+  assert.ok(cell >= 0);
+  await tapPlace(page, 0, cell);
+  const s1 = await state(page);
+  assert.equal(s1.moves, 1);
+  assert.deepEqual(s1.board[cell], s0.tray[0]);
+  // Turning back puts every cell where it was.
+  await page.click('#turn-left-btn');
+  await waitIdle(page);
+  const c1 = await cellCenter(page, 5);
+  assert.ok(Math.hypot(c1.x - c0.x, c1.y - c0.y) < 1);
+  assert.deepEqual(problems, []);
+  await context.close();
+});
