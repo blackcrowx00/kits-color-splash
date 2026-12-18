@@ -91,7 +91,7 @@
   ones (R27). Only the view turns; taps and drags land on the cell you see.
 - [x] Every board shape still fits the smallest iPhone at all six angles,
   cells at least 44px apart and never under the buttons (a test checks)
-- [x] Tests: 131 unit tests, 47 browser tests, simulator (0 stuck games)
+- [x] Tests: 132 unit tests, 48 browser tests, simulator (0 stuck games)
 
 ## Next: play-test feedback (do this before adding anything)
 

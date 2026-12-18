@@ -32,26 +32,24 @@ function hexPoints(x, y, r, turn = 0) {
 }
 
 function sidePoints(x, y, r, t, turn = 0) {
-  // The hex and a copy pushed down by t, joined into one outline: the top
-  // edges, then the lower edges pushed down. The face is drawn over it, so
-  // only the side band shows. Works at any turn.
+  // The lower edges of the hex, pushed down by t: the visible side band.
+  // From the rightmost corner round the bottom to the leftmost (on a tie, the
+  // upper corner), then back along the same corners pushed down. Works at any turn.
   const c = corners(x, y, r, turn);
+  const better = (i, j, sign) => sign * (c[i][0] - c[j][0]) > 1e-6 || (Math.abs(c[i][0] - c[j][0]) <= 1e-6 && c[i][1] < c[j][1]);
   let right = 0;
   let left = 0;
   for (let i = 1; i < 6; i++) {
-    if (c[i][0] > c[right][0] + 1e-6) right = i;
-    if (c[i][0] < c[left][0] - 1e-6) left = i;
+    if (better(i, right, 1)) right = i;
+    if (better(i, left, -1)) left = i;
   }
-  const pts = [];
-  for (let i = left; ; i = (i + 1) % 6) {
-    pts.push(c[i]);
-    if (i === right) break;
-  }
+  const chain = [];
   for (let i = right; ; i = (i + 1) % 6) {
-    pts.push([c[i][0], c[i][1] + t]);
+    chain.push(c[i]);
     if (i === left) break;
   }
-  return fmt(pts);
+  const pushed = chain.map(([px, py]) => [px, py + t]).reverse();
+  return fmt([...chain, ...pushed]);
 }
 
 /** Height step between tiles for a stack of this size (tall stacks squeeze). */

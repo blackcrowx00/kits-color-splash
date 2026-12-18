@@ -298,7 +298,8 @@ function commit(before, after, action) {
 }
 
 async function doTurn(dir) {
-  if (busy || !game) return;
+  // Not mid-drag: the cell under the finger would turn away (R27).
+  if (busy || !game || drag) return;
   busy = true;
   sound.play('tap');
   view.setHover(-1);

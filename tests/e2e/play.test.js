@@ -274,3 +274,24 @@ test('R27 the turn buttons turn the board 60 degrees, only the view changes, and
   assert.deepEqual(problems, []);
   await context.close();
 });
+
+test('R27 the board does not turn while a stack is being dragged', async () => {
+  const { page, problems, context } = await openPage(env);
+  await setSave(page, { level: 7, levelGame: null, seenTutorial: true, seenTips: SEEN_TIPS });
+  await startLevel(page);
+  const before = await cellCenter(page, 0);
+  const from = await page.locator('.tray-slot[data-slot="0"]').boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x, before.y, { steps: 5 });
+  // A second finger taps the turn button mid-drag.
+  await page.evaluate(() => document.getElementById('turn-right-btn').click());
+  await waitIdle(page);
+  const after = await cellCenter(page, 0);
+  assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1, 'the board stayed put');
+  await page.mouse.up();
+  await waitIdle(page);
+  assert.equal((await state(page)).moves, 1);
+  assert.deepEqual(problems, []);
+  await context.close();
+});
