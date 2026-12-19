@@ -67,6 +67,45 @@ test('every board shape fits the smallest iPhone with cells at least 44px apart 
   await context.close();
 });
 
+test('R27 every board shape fits the smallest iPhone at every turn, clear of the turn buttons', async () => {
+  const { page, context } = await openPage(env, { phone: 'iphoneSE' });
+  const shapeIds = [...Object.keys(SHAPES), 'coral-reef'];
+  for (const id of shapeIds) {
+    const lvl = LEVELS.find((l) => l.shape.id === id);
+    await setSave(page, { level: lvl.n, levelGame: null, seenTutorial: true, seenTips: SEEN_TIPS });
+    await page.click('#play-btn');
+    for (let turn = 0; turn < 6; turn++) {
+      const m = await page.evaluate(() => {
+        const cells = [...document.querySelectorAll('#board .cell')].map((c) => c.getBoundingClientRect());
+        const mid = cells.map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }));
+        let pitch = Infinity;
+        for (let i = 0; i < mid.length; i++)
+          for (let j = i + 1; j < mid.length; j++) pitch = Math.min(pitch, Math.hypot(mid[i].x - mid[j].x, mid[i].y - mid[j].y));
+        const buttons = ['#turn-left-btn', '#turn-right-btn'].map((b) => document.querySelector(b).getBoundingClientRect());
+        const covered = cells.filter((c) => buttons.some((b) => c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top)).length;
+        return {
+          pitch,
+          covered,
+          minX: Math.min(...cells.map((c) => c.left)),
+          maxX: Math.max(...cells.map((c) => c.right)),
+          width: innerWidth,
+          boardBottom: document.querySelector('#board').getBoundingClientRect().bottom,
+          trayTop: document.querySelector('#tray').getBoundingClientRect().top,
+        };
+      });
+      const at = `${id} turned ${turn * 60}`;
+      assert.ok(m.pitch >= 44, `${at}: cells only ${m.pitch.toFixed(1)}px apart`);
+      assert.ok(m.minX >= 0 && m.maxX <= m.width, `${at}: board off screen`);
+      assert.ok(m.boardBottom <= m.trayTop + 1, `${at}: board overlaps tray`);
+      assert.equal(m.covered, 0, `${at}: a turn button covers a cell`);
+      await page.click('#turn-right-btn');
+      await page.waitForFunction(() => !window.__kcs.busy);
+    }
+    await page.click('#home-btn');
+  }
+  await context.close();
+});
+
 test('the game works offline after the first visit (service worker)', async () => {
   const { page, problems, context } = await openPage(env, { query: '?test&fast' });
   await page.evaluate(async () => {

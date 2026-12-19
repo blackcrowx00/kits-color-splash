@@ -15,22 +15,41 @@ export const S = 10; // hex radius in board units
 const TILE = 2.4; // tile thickness
 const FACE = S * 0.9; // tile face radius
 
-function hexPoints(x, y, r) {
+/** Corners of a hex centered at (x, y), turned by `turn` degrees (the board's view angle). */
+function corners(x, y, r, turn = 0) {
   const pts = [];
   for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 180) * (60 * i - 30);
-    pts.push(`${(x + r * Math.cos(a)).toFixed(2)},${(y + r * Math.sin(a)).toFixed(2)}`);
+    const a = (Math.PI / 180) * (60 * i - 30 + turn);
+    pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]);
   }
-  return pts.join(' ');
+  return pts;
 }
 
-function sidePoints(x, y, r, t) {
-  // The three lower edges of the hex, pushed down by t: the visible side band.
-  const c = (deg, dy) => {
-    const a = (Math.PI / 180) * deg;
-    return `${(x + r * Math.cos(a)).toFixed(2)},${(y + r * Math.sin(a) + dy).toFixed(2)}`;
-  };
-  return [c(-30, 0), c(30, 0), c(90, 0), c(150, 0), c(210, 0), c(210, t), c(150, t), c(90, t), c(30, t), c(-30, t)].join(' ');
+const fmt = (pts) => pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+
+function hexPoints(x, y, r, turn = 0) {
+  return fmt(corners(x, y, r, turn));
+}
+
+function sidePoints(x, y, r, t, turn = 0) {
+  // The lower edges of the hex, pushed down by t: the visible side band.
+  // From the rightmost corner round the bottom to the leftmost (on a tie, the
+  // upper corner), then back along the same corners pushed down. Works at any turn.
+  const c = corners(x, y, r, turn);
+  const better = (i, j, sign) => sign * (c[i][0] - c[j][0]) > 1e-6 || (Math.abs(c[i][0] - c[j][0]) <= 1e-6 && c[i][1] < c[j][1]);
+  let right = 0;
+  let left = 0;
+  for (let i = 1; i < 6; i++) {
+    if (better(i, right, 1)) right = i;
+    if (better(i, left, -1)) left = i;
+  }
+  const chain = [];
+  for (let i = right; ; i = (i + 1) % 6) {
+    chain.push(c[i]);
+    if (i === left) break;
+  }
+  const pushed = chain.map(([px, py]) => [px, py + t]).reverse();
+  return fmt([...chain, ...pushed]);
 }
 
 /** Height step between tiles for a stack of this size (tall stacks squeeze). */
@@ -39,14 +58,14 @@ export function tileStep(len) {
 }
 
 /** Ice over a frozen stack (R20): a frosty shell and a badge with the layers left. */
-export function drawIce(parent, x, y, len, layers) {
+export function drawIce(parent, x, y, len, layers, turn = 0) {
   const g = el('g', { class: 'ice', 'data-ice': layers }, parent);
   const step = tileStep(len);
   const topY = y - (len - 1) * step;
   const h = (len - 1) * step + TILE + 0.6;
   // Shell: the top face plus the full side, tinted icy blue.
-  el('polygon', { points: sidePoints(x, topY, FACE + 0.6, h), class: 'ice-side' }, g);
-  el('polygon', { points: hexPoints(x, topY, FACE + 0.6), class: 'ice-top' }, g);
+  el('polygon', { points: sidePoints(x, topY, FACE + 0.6, h, turn), class: 'ice-side' }, g);
+  el('polygon', { points: hexPoints(x, topY, FACE + 0.6, turn), class: 'ice-top' }, g);
   // A few frost streaks.
   el('path', { d: `M ${x - 5} ${topY - 2} l 3 2.4 M ${x + 2.5} ${topY - 4.5} l 2.6 2 M ${x - 1} ${topY + 3.5} l 3.2 1.8`, class: 'ice-streak' }, g);
   // Badge: snowflake and layers left.
@@ -61,9 +80,9 @@ export function drawIce(parent, x, y, len, layers) {
 }
 
 /** A locked space (R21): a padlock and the tiles needed to open it. */
-export function drawLock(parent, x, y, need) {
+export function drawLock(parent, x, y, need, turn = 0) {
   const g = el('g', { class: 'lock', 'data-lock': need }, parent);
-  el('polygon', { points: hexPoints(x, y, S * 0.93), class: 'lock-cell' }, g);
+  el('polygon', { points: hexPoints(x, y, S * 0.93, turn), class: 'lock-cell' }, g);
   el('path', { d: `M ${x - 2.6} ${y - 2.2} v -1.6 a 2.6 2.6 0 0 1 5.2 0 v 1.6`, class: 'lock-shackle' }, g);
   el('rect', { x: x - 3.6, y: y - 2.4, width: 7.2, height: 5.4, rx: 1.2, class: 'lock-body' }, g);
   const t = el('text', { x, y: y + 8.2, class: 'lock-num' }, g);
@@ -72,14 +91,14 @@ export function drawLock(parent, x, y, need) {
 }
 
 /** Draw a stack (bottom -> top) with its base centered at (x, y). */
-export function drawStack(parent, stack, x, y, { symbols = false, label = true } = {}) {
+export function drawStack(parent, stack, x, y, { symbols = false, label = true, turn = 0 } = {}) {
   const g = el('g', {}, parent);
   const step = tileStep(stack.length);
   stack.forEach((c, k) => {
     const color = palette[c].hex;
     const ty = y - k * step;
-    el('polygon', { points: sidePoints(x, ty, FACE, step + 0.6), fill: shade(color, -0.32), stroke: shade(color, -0.5), 'stroke-width': 0.35 }, g);
-    el('polygon', { points: hexPoints(x, ty, FACE), fill: color, stroke: shade(color, 0.3), 'stroke-width': 0.7 }, g);
+    el('polygon', { points: sidePoints(x, ty, FACE, step + 0.6, turn), fill: shade(color, -0.32), stroke: shade(color, -0.5), 'stroke-width': 0.35 }, g);
+    el('polygon', { points: hexPoints(x, ty, FACE, turn), fill: color, stroke: shade(color, 0.3), 'stroke-width': 0.7 }, g);
   });
   if (label && stack.length) {
     const topY = y - (stack.length - 1) * step;
@@ -117,6 +136,7 @@ export class BoardView {
     this.symbols = false;
     this.sound = null;
     this.onCombo = null;
+    this.turn = 0; // view angle in degrees; the board turns in 60-degree steps
   }
 
   tween(ms, fn, easing = ease.outCubic) {
@@ -145,34 +165,65 @@ export class BoardView {
   setLevel(state) {
     const svg = this.svg;
     svg.replaceChildren();
-    this.centers = state.cells.map(([q, r]) => hexToPixel(q, r, S));
-    const xs = this.centers.map((p) => p.x);
-    const ys = this.centers.map((p) => p.y);
-    const minX = Math.min(...xs) - S * 1.0;
-    const maxX = Math.max(...xs) + S * 1.0;
-    const minY = Math.min(...ys) - S * 2.0;
-    const maxY = Math.max(...ys) + S * 1.35;
-    svg.setAttribute('viewBox', `${minX.toFixed(1)} ${minY.toFixed(1)} ${(maxX - minX).toFixed(1)} ${(maxY - minY).toFixed(1)}`);
+    // Flat board positions; the view turns them around the board's middle.
+    const flat = state.cells.map(([q, r]) => hexToPixel(q, r, S));
+    const mx = (Math.min(...flat.map((p) => p.x)) + Math.max(...flat.map((p) => p.x))) / 2;
+    const my = (Math.min(...flat.map((p) => p.y)) + Math.max(...flat.map((p) => p.y))) / 2;
+    this.flat = flat.map((p) => ({ x: p.x - mx, y: p.y - my }));
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
-    // Draw order: rows from back (top) to front (bottom).
-    this.order = state.cells.map((_, i) => i).sort((a, b) => this.centers[a].y - this.centers[b].y || this.centers[a].x - this.centers[b].x);
-
-    const island = el('g', { class: 'island' }, svg);
-    for (const p of this.centers) el('polygon', { points: hexPoints(p.x, p.y + 2.2, S * 1.12), fill: '#d8b86e' }, island);
-    for (const p of this.centers) el('polygon', { points: hexPoints(p.x, p.y, S * 1.12), fill: '#f3dca0' }, island);
-
+    this.island = el('g', { class: 'island' }, svg);
+    this.islandEls = [
+      ...this.flat.map(() => el('polygon', { fill: '#d8b86e' }, this.island)),
+      ...this.flat.map(() => el('polygon', { fill: '#f3dca0' }, this.island)),
+    ];
     this.cellLayer = el('g', { class: 'cells' }, svg);
-    this.cellEls = this.centers.map((p, i) => {
-      const poly = el('polygon', { points: hexPoints(p.x, p.y, S * 0.93), class: 'cell', 'data-cell': i }, this.cellLayer);
-      return poly;
-    });
+    this.cellEls = this.flat.map((_, i) => el('polygon', { class: 'cell', 'data-cell': i }, this.cellLayer));
+    this.layout();
     this.stackLayer = el('g', { class: 'stacks' }, svg);
     this.previewLayer = el('g', { class: 'preview', 'pointer-events': 'none' }, svg);
     this.fxLayer = el('g', { class: 'fx', 'pointer-events': 'none' }, svg);
     this.stackEls = new Array(state.cells.length).fill(null);
     this.ice = null;
     this.locks = null;
+  }
+
+  /** Place the cells for the current view angle and fit the board to the screen. */
+  layout() {
+    const a = (Math.PI / 180) * this.turn;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    this.centers = this.flat.map((p) => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos }));
+    const xs = this.centers.map((p) => p.x);
+    const ys = this.centers.map((p) => p.y);
+    const minX = Math.min(...xs) - S * 1.0;
+    const maxX = Math.max(...xs) + S * 1.0;
+    const minY = Math.min(...ys) - S * 2.0;
+    const maxY = Math.max(...ys) + S * 1.35;
+    this.svg.setAttribute('viewBox', `${minX.toFixed(1)} ${minY.toFixed(1)} ${(maxX - minX).toFixed(1)} ${(maxY - minY).toFixed(1)}`);
+    // Draw order: rows from back (top) to front (bottom).
+    this.order = this.centers.map((_, i) => i).sort((i, j) => this.centers[i].y - this.centers[j].y || this.centers[i].x - this.centers[j].x);
+    const n = this.centers.length;
+    this.centers.forEach((p, i) => {
+      this.islandEls[i].setAttribute('points', hexPoints(p.x, p.y + 2.2, S * 1.12, this.turn));
+      this.islandEls[n + i].setAttribute('points', hexPoints(p.x, p.y, S * 1.12, this.turn));
+      this.cellEls[i].setAttribute('points', hexPoints(p.x, p.y, S * 0.93, this.turn));
+    });
+  }
+
+  /** Turn the board 60 degrees: dir 1 = clockwise, -1 = counterclockwise. */
+  async rotate(dir) {
+    const from = this.turn;
+    const to = from + 60 * Math.sign(dir);
+    this.clearPreview();
+    await this.tween(320, (t) => {
+      this.turn = from + (to - from) * t;
+      this.layout();
+      if (this.board) this.render(this.board);
+    }, ease.inOut);
+    this.turn = ((to % 360) + 360) % 360;
+    this.layout();
+    if (this.board) this.render(this.board);
   }
 
   /** Draw every stack, the ice on frozen stacks and the locked spaces. */
@@ -184,12 +235,12 @@ export class BoardView {
     for (const i of this.order) {
       const p = this.centers[i];
       if (!board[i].length) {
-        if (this.locks[i]) drawLock(this.stackLayer, p.x, p.y, this.locks[i]).setAttribute('data-locked', i);
+        if (this.locks[i]) drawLock(this.stackLayer, p.x, p.y, this.locks[i], this.turn).setAttribute('data-locked', i);
         continue;
       }
-      const g = drawStack(this.stackLayer, board[i], p.x, p.y, { symbols: this.symbols });
+      const g = drawStack(this.stackLayer, board[i], p.x, p.y, { symbols: this.symbols, turn: this.turn });
       g.setAttribute('data-stack', i);
-      if (this.ice[i]) drawIce(g, p.x, p.y, board[i].length, this.ice[i]);
+      if (this.ice[i]) drawIce(g, p.x, p.y, board[i].length, this.ice[i], this.turn);
       this.stackEls[i] = g;
     }
     this.board = board;
@@ -243,20 +294,20 @@ export class BoardView {
   showPreview(cell, stack, events) {
     this.clearPreview();
     const p = this.centers[cell];
-    const ghost = drawStack(this.previewLayer, stack, p.x, p.y, { symbols: this.symbols });
+    const ghost = drawStack(this.previewLayer, stack, p.x, p.y, { symbols: this.symbols, turn: this.turn });
     ghost.setAttribute('opacity', '0.6');
     if (!events) return;
     const touched = new Set();
     for (const e of events) if (e.type === 'move') touched.add(e.from).add(e.to);
     for (const i of touched) {
       const c = this.centers[i];
-      el('polygon', { points: hexPoints(c.x, c.y, S * 0.98), class: 'pv-move' }, this.previewLayer);
+      el('polygon', { points: hexPoints(c.x, c.y, S * 0.98, this.turn), class: 'pv-move' }, this.previewLayer);
     }
     const clears = new Map();
     for (const e of events) if (e.type === 'clear') clears.set(e.cell, (clears.get(e.cell) || 0) + e.count);
     for (const [i, n] of clears) {
       const c = this.centers[i];
-      el('polygon', { points: hexPoints(c.x, c.y, S * 1.02), class: 'pv-clear' }, this.previewLayer);
+      el('polygon', { points: hexPoints(c.x, c.y, S * 1.02, this.turn), class: 'pv-clear' }, this.previewLayer);
       const t = el('text', { x: c.x, y: c.y - S * 1.3, class: 'pv-plus' }, this.previewLayer);
       t.textContent = `+${n}`;
     }
@@ -287,7 +338,7 @@ export class BoardView {
         const stepB = tileStep(destLen + e.count);
         const flyers = [];
         for (let k = 0; k < e.count; k++) {
-          const g = drawStack(this.fxLayer, [e.color], 0, 0, { label: false });
+          const g = drawStack(this.fxLayer, [e.color], 0, 0, { label: false, turn: this.turn });
           flyers.push({ g, k, y0: a.y - (base + k) * stepA, y1: b.y - (destLen + k) * stepB });
         }
         this.sound?.play('slide', e.count);

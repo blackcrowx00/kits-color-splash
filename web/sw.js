@@ -2,7 +2,7 @@
 // opens and plays with no internet. Bump VERSION (here and in version.js) for
 // every release; a test checks they match and that FILES lists every file.
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const CACHE = `kits-color-splash-${VERSION}`;
 
 const FILES = [

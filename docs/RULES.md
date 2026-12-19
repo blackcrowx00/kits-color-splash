@@ -129,6 +129,15 @@ settings in `web/engine/rules.js` or `web/engine/levels.js`, not hard-coded.
   shared result squares are the same for everyone. The setting is saved, and
   it's kept in backup codes and the family backup.
 
+## Turning the board
+
+- **R27 Turning the board.** Two buttons, either side of the goal bar, turn
+  the board 60 degrees left or right (a short spin), so you can see stacks
+  hidden behind tall ones from another side. Only the view turns: the game,
+  its moves and its score don't change, and "clockwise from the right" (R6)
+  still means the board's own right, as it was dealt. The board stays turned
+  for the next game until you turn it back or close the app.
+
 ## Daily Splash
 
 - **R17 Daily puzzle.** There's one puzzle per calendar day, the same for
