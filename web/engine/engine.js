@@ -223,19 +223,22 @@ export function resolveBoard(board, nbrs, startCells, threshold, maxSteps, event
       const sx = board[x];
       if (!sx.length || frozen(x)) continue;
       const color = top(sx);
-      const matches = [];
-      for (const n of nbrs[x]) if (board[n].length && !frozen(n) && top(board[n]) === color) matches.push(n);
-      if (!matches.length) continue;
-      const dest = pickDestination(board, [x, ...matches]);
-      if (dest === x) {
-        for (const n of matches) {
-          moveRun(board, n, x, events);
-          queue.push(n);
+      // The whole touching group with this top color (R7), spreading out from
+      // x in neighbor order, so ties still go to x, then clockwise from the right (R6).
+      const group = [x];
+      for (let gi = 0; gi < group.length; gi++) {
+        for (const n of nbrs[group[gi]]) {
+          if (board[n].length && !frozen(n) && top(board[n]) === color && !group.includes(n)) group.push(n);
         }
-      } else {
-        moveRun(board, x, dest, events);
-        queue.push(dest, x);
       }
+      if (group.length < 2) continue;
+      const dest = pickDestination(board, group);
+      for (const g of group) {
+        if (g === dest) continue;
+        moveRun(board, g, dest, events);
+        queue.push(g);
+      }
+      queue.push(dest);
     }
     // Clear phase.
     const clearedCells = [];

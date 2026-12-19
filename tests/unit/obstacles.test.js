@@ -18,6 +18,14 @@ function obstacleState({ board = {}, tray, ice = {}, locks = {}, ...over }) {
 
 // ---------- R20 frozen stacks ----------
 
+test('R20 R7 a touching group stops at a frozen stack: tiles never gather through the ice', () => {
+  // Placed (0,0) touches (1,0) and the frozen (-1,0); beyond the ice, (-2,0) also shows 0.
+  const s = obstacleState({ board: { '1,0': [3, 0], '-1,0': [2, 0], '-2,0': [0, 0, 0] }, ice: { '-1,0': 1 }, tray: [[1, 0], [3], [3]], level: { goal: 999 } });
+  const r = place(s, 0, 0, 0);
+  assert.deepEqual(boardMap(r.state), { '0,0': [1, 0, 0], '1,0': [3], '-1,0': [2, 0], '-2,0': [0, 0, 0] });
+  assert.deepEqual(checkInvariants(r.state), []);
+});
+
 test('R20 a frozen stack neither gives nor takes tiles', () => {
   // (0,0) is frozen with 1 on top; placing a 1 next to it slides nothing.
   const s = obstacleState({ board: { '0,0': [0, 1] }, ice: { '0,0': 1 }, tray: [[1], [2], [3]], level: { goal: 999 } });
